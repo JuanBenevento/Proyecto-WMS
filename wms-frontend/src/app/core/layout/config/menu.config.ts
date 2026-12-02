@@ -15,7 +15,7 @@ export const SAAS_MENU: MenuItem[] = [
 export const ADMIN_MENU: MenuItem[] = [
   { 
     category: 'General', 
-    label: 'Mapa Físico Depósito', 
+    label: 'Dashboard de KPIs',
     icon: 'bi-speedometer2', 
     route: '/admin/dashboard' 
   },
@@ -58,12 +58,7 @@ export const ADMIN_MENU: MenuItem[] = [
 
   // Maestros
   { 
-    category: 'Maestros y Configuración', 
-    label: 'Diseño de Depósito',  
-    icon: 'bi-map-fill',          
-    route: '/admin/warehouse/designer'
-  },
-  { 
+    category: 'Maestros y Configuración',
     label: 'Productos', 
     icon: 'bi-tags-fill', 
     route: '/admin/products' 

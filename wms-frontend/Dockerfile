@@ -25,7 +25,7 @@ FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Copy built artifacts from builder
-COPY --from=builder /app/dist/wms-frontend /usr/share/nginx/html
+COPY --from=builder /app/dist/wms-frontend/browser /usr/share/nginx/html
 
 # Expose port
 EXPOSE 80
