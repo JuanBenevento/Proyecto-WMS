@@ -48,7 +48,7 @@ public class LocationPersistenceMapper {
             }
         }
 
-        return new Location(
+        return Location.fromRepository(
                 entity.getLocationCode(),
                 aisle,
                 col,
@@ -62,6 +62,10 @@ public class LocationPersistenceMapper {
                 entity.getMaxWeight(),
                 entity.getMaxVolume(),
                 items,
+                // D4 (S13): conservar la ocupación persistida; NO recalcular
+                // desde items hidratados (pueden venir sin Product).
+                entity.getCurrentWeight(),
+                entity.getCurrentVolume(),
                 entity.getVersion()
         );
     }

@@ -178,18 +178,19 @@ class FlywayV4V5MigrationIntegrationTest {
                 """, Timestamp.valueOf(now), Timestamp.valueOf(now));
 
         // item legacy con LPN en el rack, sin lote ligado ni hu
+        // (id NOT NULL desde V6: la app puebla id en cada insert — Fase 2)
         jdbcTemplate.update("""
                 INSERT INTO inventory_items (lpn, product_sku, quantity, batch_number, status,
-                                             location_code, tenant_id, version)
-                VALUES ('LPN-T3-1', 'SKU-T3', 5, 'B-T3', 'AVAILABLE', 'A-01-01', ?, 0)
-                """, tenant);
+                                             location_code, tenant_id, version, id)
+                VALUES ('LPN-T3-1', 'SKU-T3', 5, 'B-T3', 'AVAILABLE', 'A-01-01', ?, 0, ?)
+                """, tenant, UUID.randomUUID());
 
         // item legacy huérfano: ubicación inexistente → excepción, no HU
         jdbcTemplate.update("""
                 INSERT INTO inventory_items (lpn, product_sku, quantity, batch_number, status,
-                                             location_code, tenant_id, version)
-                VALUES ('LPN-T3-ORPHAN', 'SKU-T3', 1, NULL, 'AVAILABLE', 'NO-EXISTE', ?, 0)
-                """, tenant);
+                                             location_code, tenant_id, version, id)
+                VALUES ('LPN-T3-ORPHAN', 'SKU-T3', 1, NULL, 'AVAILABLE', 'NO-EXISTE', ?, 0, ?)
+                """, tenant, UUID.randomUUID());
 
         // --- se re-ejecuta el script V5 (es idempotente: NOT EXISTS / WHERE guardas) ---
         runMigrationScript("db/migration/V5__backfill_warehouse_hu.sql");

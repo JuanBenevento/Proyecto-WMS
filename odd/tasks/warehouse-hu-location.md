@@ -34,7 +34,7 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
 |----|-------|------|--------|
 | T1 | — | Spec openspec (`specs/warehouse-hu-location/spec.md`) | 7c33c82 |
 | T2 | — | `design.md` y `tasks.md` del change | 7c33c82 |
-| T3 | S1,S2,S8 | Fase 1: V4+, Warehouse, LocationType, direcciones, backfill | pendiente |
+| T3 | S1,S2,S8 | Fase 1: V4+, Warehouse, LocationType, direcciones, backfill | 2e86f54 |
 | T4 | S1,S3,S4,S13 | Fase 2: HU, identidad/FKs, capacidad persistente | pendiente |
 | T5 | S5,S9,S12 | Fase 3: recepción canónica + fachada común compatible | pendiente |
 | T6 | S6,S7,S10,S13,S14 | Fase 4: FIFO/FEFO real, unidades, frontend, pruebas | pendiente |
@@ -71,3 +71,33 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
   FlywayV4V5MigrationIntegrationTest 8/8 y WarehouseLocationAggregateIntegrationTest 8/8;
   corrida completa accidental posterior también 100% verde (preserva B1). Docker levantado
   para Testcontainers.
+- **L5** (2026-12-07, T4 Fase 2 implementada, sin commit — el commit lo decide el orquestador):
+  ítems 2.1–2.6 completos. **2.1** Agregado `HandlingUnit` (huId, lpn único por tenant, warehouseId,
+  currentLocationCode nullable solo en RECEIVING/DISPATCHING, status RECEIVING|STORED|PICKING|DISPATCHED|BLOCKED,
+  version optimista) con homogeneidad por material y política de lotes en el dominio (`addContent` con hook
+  `lotMixingAllowed` para los perfiles de Fase 3, default homogéneo un lote); port `HandlingUnitRepositoryPort` +
+  JPA/mapper/adapter + `HandlingUnitService` (tenant fail-closed como WarehouseService) + REST aditivo
+  `GET /api/v1/handling-units?warehouse=`, `GET /{lpn}`, `POST /{lpn}/move`. **2.2** `InventoryItem` gana id UUID,
+  huId y lotId (constructores/factories públicos previos intactos; se agregaron overloads); decisión: el swap de PK
+  lpn→id se DIFIERE (V6 solo endurece id a NOT NULL; entity sigue con lpn como @Id técnica — ver L5-nota abajo).
+  **2.3** Fix D4: `Location.fromRepository` conserva la ocupación persistida (el constructor viejo la recalculaba
+  y items hidratados sin Product la ponían a cero); `consolidateLoad`/`releaseLoad` pasan a deltas y se agregan
+  `applyOccupancyDelta`/`removeOccupancyDelta` (check de capacidad solo al sumar). **2.4** `move` de HU completa en
+  una transacción: origen libera, destino valida+carga por deltas, ubicación de la HU actualizada, stock intacto,
+  y se registra `InventoryMovement.transfer` por línea de contenido (se reutilizó MovementRepository — decisión
+  documentada). **2.5** `V6__harden_constraints.sql`: backfill unívoco `inventory_items.hu_id` desde HUs de V5
+  (lpn+tenant), backfill + NOT NULL de `id`; el resto (hu_id/lot_id/warehouse_id NOT NULL) se difiere explícitamente
+  a Fase 3 (la recepción unificada creará HU+lote por item; endurecer hoy rompería `/inventory/receive`). V5 deja la
+  tabla de excepciones vacía en condiciones de test → V6 justificado. **2.6** Tests RED→GREEN: HandlingUnitTest 9/9
+  (homogeneidad, política de lotes, movimientos), LocationTransactionalCapacityTest 5/5 (bug de hidratación,
+  deltas), HandlingUnitIntegrationTest 9/9 (capacidad consistente tras move, stock intacto + movimiento registrado,
+  recepción concurrente sobre capacidad → exactamente 1 exitosa, aislamiento tenant dominio+REST, roundtrip FK
+  id/hu_id/lot_id, V6 en flyway history). PRESERVE: LocationTest 5/5, LocationServiceTest 7/7, InboundServiceTest 4/4,
+  InventoryServiceTest 3/3, FlywayV4V5MigrationIntegrationTest 8/8 (fixture adaptado: inserta id, requerido por el
+  NOT NULL de V6), WarehouseLocationAggregateIntegrationTest 8/8, FlywaySchemaComplianceTest 1/1,
+  TenantFailClosedEndToEndTest 1/1, TenantIsolationIntegrationTest 11/11.
+  Hallazgo preexistente (no introducido, resuelto aquí): `InventoryItemEntity` mapeaba lpn @Id con
+  `@JdbcTypeCode(SqlTypes.VARCHAR)` + `@Convert(LpnConverter)` — la spec JPA excluye @Convert en @Id, Hibernate lo
+  ignora y toda persistencia real fallaba ("Wrap/Unwrap strategy not known for Lpn"); ningún test previo ejercitaba
+  ese insert (IdempotencyIntegrationTest está @Disabled). Fix: lpn/batch_number como String en la entity con
+  conversión en InventoryMapper (mismo criterio que LotEntity).

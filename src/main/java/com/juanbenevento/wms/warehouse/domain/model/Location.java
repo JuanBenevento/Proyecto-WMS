@@ -42,6 +42,34 @@ public class Location {
                     ZoneType zoneType, LocationType locationType, UUID warehouseId, String physicalAddress,
                     BigDecimal maxWeight, BigDecimal maxVolume,
                     List<InventoryItem> items, Long version) {
+        this(locationCode, aisle, column, level, zoneType, locationType, warehouseId, physicalAddress,
+                maxWeight, maxVolume, items, null, null, version);
+    }
+
+    /**
+     * D4 (warehouse-hu-location, Fase 2): reconstrucción con la ocupación
+     * persistida. A diferencia del constructor anterior, NO recalcula los
+     * totales desde los items hidratados (que pueden carecer de Product y
+     * pondrían current_weight/current_volume a cero): la ocupación se
+     * mantiene como delta transaccional.
+     */
+    public static Location fromRepository(String locationCode,
+                                          String aisle, String column, String level,
+                                          ZoneType zoneType, LocationType locationType, UUID warehouseId, String physicalAddress,
+                                          BigDecimal maxWeight, BigDecimal maxVolume,
+                                          List<InventoryItem> items,
+                                          BigDecimal currentWeight, BigDecimal currentVolume, Long version) {
+        Location location = new Location(locationCode, aisle, column, level, zoneType, locationType,
+                warehouseId, physicalAddress, maxWeight, maxVolume, items, currentWeight, currentVolume, version);
+        return location;
+    }
+
+    private Location(String locationCode,
+                     String aisle, String column, String level,
+                     ZoneType zoneType, LocationType locationType, UUID warehouseId, String physicalAddress,
+                     BigDecimal maxWeight, BigDecimal maxVolume,
+                     List<InventoryItem> items,
+                     BigDecimal persistedWeight, BigDecimal persistedVolume, Long version) {
         this.locationCode = locationCode;
         this.aisle = aisle;
         this.column = column;
@@ -55,7 +83,13 @@ public class Location {
         this.items = (items != null) ? new ArrayList<>(items) : new ArrayList<>();
         this.version = version;
 
-        recalculateTotals();
+        if (persistedWeight != null && persistedVolume != null) {
+            // D4: conservar la ocupación persistida (delta transaccional)
+            this.currentWeight = persistedWeight;
+            this.currentVolume = persistedVolume;
+        } else {
+            recalculateTotals();
+        }
     }
 
     // --- FACTORY METHODS (DDD) ---
@@ -129,19 +163,16 @@ public class Location {
                 .doubleValue();
     }
 
+    /**
+     * D4 (S13): la carga entra como DELTA transaccional sobre la ocupación
+     * persistida, validando capacidad; los items son registro de detalle y no
+     * fuente de recálculo (un item hidratado sin Product daría cero).
+     */
     public void consolidateLoad(InventoryItem newItem) {
         BigDecimal incomingWeight = newItem.calculateTotalWeight();
         BigDecimal incomingVolume = newItem.calculateTotalVolume();
 
-        if (!hasSpaceFor(incomingWeight, incomingVolume)) {
-            throw new LocationCapacityExceededException(
-                    this.locationCode,
-                    incomingWeight,
-                    incomingVolume,
-                    this.maxWeight,
-                    this.maxVolume
-            );
-        }
+        applyOccupancyDelta(incomingWeight, incomingVolume);
 
         Optional<InventoryItem> existing = items.stream()
                 .filter(i -> i.getProductSku().equals(newItem.getProductSku()) &&
@@ -153,23 +184,56 @@ public class Location {
         } else {
             items.add(newItem);
         }
-
-        recalculateTotals();
     }
 
+    /**
+     * D4 (S13): la salida es el delta inverso de {@link #consolidateLoad}.
+     * La carga liberada es la del item que sale; no se recalcula desde los
+     * items hidratados.
+     */
     public void releaseLoad(InventoryItem item) {
         boolean removed = this.items.removeIf(i -> i.getLpn().equals(item.getLpn()));
 
         if (removed) {
-            recalculateTotals();
+            removeOccupancyDelta(item.calculateTotalWeight(), item.calculateTotalVolume());
         }
+    }
+
+    /**
+     * D4/S13 — Suma un delta de ocupación validando capacidad (recepción,
+     * destino de un movimiento de HU). Lanza
+     * {@link LocationCapacityExceededException} sin mutar el estado.
+     */
+    public void applyOccupancyDelta(BigDecimal weightDelta, BigDecimal volumeDelta) {
+        if (!hasSpaceFor(weightDelta, volumeDelta)) {
+            throw new LocationCapacityExceededException(
+                    this.locationCode,
+                    weightDelta,
+                    volumeDelta,
+                    this.maxWeight,
+                    this.maxVolume
+            );
+        }
+        this.currentWeight = this.currentWeight.add(weightDelta != null ? weightDelta : BigDecimal.ZERO);
+        this.currentVolume = this.currentVolume.add(volumeDelta != null ? volumeDelta : BigDecimal.ZERO);
+    }
+
+    /**
+     * D4/S13 — Resta un delta de ocupación (origen de un movimiento de HU,
+     * despachos). No valida capacidad (sacar carga siempre es posible).
+     */
+    public void removeOccupancyDelta(BigDecimal weightDelta, BigDecimal volumeDelta) {
+        this.currentWeight = this.currentWeight.subtract(weightDelta != null ? weightDelta : BigDecimal.ZERO);
+        this.currentVolume = this.currentVolume.subtract(volumeDelta != null ? volumeDelta : BigDecimal.ZERO);
     }
 
     // --- MÉTODOS PRIVADOS DE SOPORTE ---
 
     private boolean hasSpaceFor(BigDecimal extraWeight, BigDecimal extraVolume) {
-        BigDecimal projectedWeight = this.currentWeight.add(extraWeight);
-        BigDecimal projectedVolume = this.currentVolume.add(extraVolume);
+        BigDecimal extraW = extraWeight != null ? extraWeight : BigDecimal.ZERO;
+        BigDecimal extraV = extraVolume != null ? extraVolume : BigDecimal.ZERO;
+        BigDecimal projectedWeight = this.currentWeight.add(extraW);
+        BigDecimal projectedVolume = this.currentVolume.add(extraV);
 
         return projectedWeight.compareTo(this.maxWeight) <= 0 &&
                 projectedVolume.compareTo(this.maxVolume) <= 0;

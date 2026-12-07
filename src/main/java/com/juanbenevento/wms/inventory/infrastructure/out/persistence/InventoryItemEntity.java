@@ -1,19 +1,14 @@
 package com.juanbenevento.wms.inventory.infrastructure.out.persistence;
 
 import com.juanbenevento.wms.inventory.domain.model.InventoryStatus;
-import com.juanbenevento.wms.shared.domain.valueobject.BatchNumber;
-import com.juanbenevento.wms.shared.domain.valueobject.Lpn;
-import com.juanbenevento.wms.shared.infrastructure.persistence.BatchNumberConverter;
-import com.juanbenevento.wms.shared.infrastructure.persistence.LpnConverter;
 import com.juanbenevento.wms.shared.infrastructure.adapter.out.persistence.AuditableEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Entity
 @Table(name = "inventory_items")
@@ -24,11 +19,16 @@ import java.time.LocalDate;
 @SuperBuilder
 public class InventoryItemEntity extends AuditableEntity {
     
+    /**
+     * PK técnica durante la ventana de compatibilidad (D1). Se mapea como
+     * String: la especificación JPA excluye los atributos @Id de @Convert
+     * (Hibernate lo ignora y el binding falla con "Wrap/Unwrap strategy not
+     * known for Lpn"); la conversión Lpn ↔ String vive en el mapper. El swap
+     * definitivo de PK a id UUID queda diferido al endurecimiento (Fase 4).
+     */
     @Id
     @Column(name = "lpn", length = 50)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Convert(converter = LpnConverter.class)
-    private Lpn lpn;
+    private String lpn;
 
     @Column(nullable = false)
     private String productSku;
@@ -36,9 +36,7 @@ public class InventoryItemEntity extends AuditableEntity {
     private BigDecimal quantity;
 
     @Column(name = "batch_number", length = 50)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Convert(converter = BatchNumberConverter.class)
-    private BatchNumber batchNumber;
+    private String batchNumber;
     
     private LocalDate expiryDate;
 
@@ -47,4 +45,18 @@ public class InventoryItemEntity extends AuditableEntity {
 
     @Column(nullable = false)
     private String locationCode;
+
+    /**
+     * warehouse-hu-location (Fase 2, S3): columnas de V4. La PK técnica sigue
+     * siendo lpn durante la ventana de compatibilidad; id es única y no nula
+     * (endurecida en V6) y prepara el swap de PK diferido.
+     */
+    @Column(name = "id")
+    private UUID id;
+
+    @Column(name = "hu_id")
+    private UUID huId;
+
+    @Column(name = "lot_id", length = 50)
+    private String lotId;
 }

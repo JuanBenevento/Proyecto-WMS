@@ -94,7 +94,7 @@ public class LocationService implements ManageLocationUseCase {
             throw new DomainException("No es posible reducir el volumen máximo por debajo del volumen actual ocupado.");
         }
 
-        Location updated = new Location(
+        Location updated = Location.fromRepository(
                 code,
                 existingLocation.getAisle(),
                 existingLocation.getColumn(),
@@ -106,6 +106,9 @@ public class LocationService implements ManageLocationUseCase {
                 command.maxWeight(), // BigDecimal
                 command.maxVolume(), // BigDecimal
                 existingLocation.getItems(),
+                // D4 (S13): preservar la ocupación persistida al recalcular máximos
+                existingLocation.getCurrentWeight(),
+                existingLocation.getCurrentVolume(),
                 existingLocation.getVersion()
         );
 
@@ -152,7 +155,7 @@ public class LocationService implements ManageLocationUseCase {
                     address, warehouse.getCode()));
         }
 
-        return new Location(
+        return Location.fromRepository(
                 location.getLocationCode(),
                 location.getAisle(),
                 location.getColumn(),
@@ -164,6 +167,8 @@ public class LocationService implements ManageLocationUseCase {
                 location.getMaxWeight(),
                 location.getMaxVolume(),
                 new ArrayList<>(),
+                location.getCurrentWeight(),
+                location.getCurrentVolume(),
                 null
         );
     }
