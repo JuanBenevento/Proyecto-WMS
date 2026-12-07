@@ -2,6 +2,7 @@ package com.juanbenevento.wms.warehouse.infrastructure.adapter.out.persistence;
 
 import com.juanbenevento.wms.inventory.domain.model.InventoryItem;
 import com.juanbenevento.wms.warehouse.domain.model.Location;
+import com.juanbenevento.wms.warehouse.domain.model.LocationType;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
@@ -18,6 +19,11 @@ public class LocationPersistenceMapper {
                 .column_name(domain.getColumn())
                 .level_name(domain.getLevel())
                 .zoneType(domain.getZoneType())
+                .locationType(domain.getLocationType() != null
+                        ? domain.getLocationType()
+                        : Location.deriveLocationType(domain.getZoneType(), domain.getAisle()))
+                .warehouseId(domain.getWarehouseId())
+                .physicalAddress(domain.getPhysicalAddress())
                 .maxWeight(domain.getMaxWeight())
                 .maxVolume(domain.getMaxVolume())
                 .currentWeight(domain.getCurrentWeight())
@@ -48,6 +54,11 @@ public class LocationPersistenceMapper {
                 col,
                 lvl,
                 entity.getZoneType(),
+                entity.getLocationType() != null
+                        ? entity.getLocationType()
+                        : Location.deriveLocationType(entity.getZoneType(), aisle),
+                entity.getWarehouseId(),
+                entity.getPhysicalAddress(),
                 entity.getMaxWeight(),
                 entity.getMaxVolume(),
                 items,

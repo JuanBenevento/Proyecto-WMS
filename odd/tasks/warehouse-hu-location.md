@@ -32,8 +32,8 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
 
 | ID | Specs | Ruta | Commit |
 |----|-------|------|--------|
-| T1 | — | Spec openspec (`specs/warehouse-hu-location/spec.md`) | pendiente |
-| T2 | — | `design.md` y `tasks.md` del change | pendiente |
+| T1 | — | Spec openspec (`specs/warehouse-hu-location/spec.md`) | 7c33c82 |
+| T2 | — | `design.md` y `tasks.md` del change | 7c33c82 |
 | T3 | S1,S2,S8 | Fase 1: V4+, Warehouse, LocationType, direcciones, backfill | pendiente |
 | T4 | S1,S3,S4,S13 | Fase 2: HU, identidad/FKs, capacidad persistente | pendiente |
 | T5 | S5,S9,S12 | Fase 3: recepción canónica + fachada común compatible | pendiente |
@@ -49,3 +49,25 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
   (`sdd/warehouse-hu-location/proposal`, obs #1560); exploración del núcleo actual en
   obs #1559. Instrucciones vigentes: compatibilidad API cuando sea posible, migraciones
   nuevas desde V4+, alcance MVP aprobado.
+- **L3** (2026-12-07): Especificación, diseño y plan escritos y commiteados en rama nueva
+  `feat/warehouse-hu-location` (desde `feat/real-persistence`), commit `7c33c82`.
+  Explorador delegado `gentle-ai-explore` no disponible (fallo de arranque, no reintentado);
+  exploración inline acotada. Siguiente: Fase 1 (T3).
+- **L4** (2026-12-07, T3 Fase 1 implementada, sin commit — el commit lo decide el orquestador):
+  ítems 1.2–1.7 completos. V4 crea `warehouses`, `handling_units` y extiende `locations`
+  (`location_type` NOT NULL con regla de default D6, `warehouse_id` nullable, `physical_address`)
+  e `inventory_items` (`id`, `hu_id`, `lot_id` nullable — el swap de PK y el endurecimiento van en
+  Fase 2/V6). V5 es idempotente y set-based: warehouse default `DEFAULT` por tenant, asignación de
+  locations solo si hay exactamente un warehouse (ambigüedad → reporte), dirección física
+  `{warehouse}-{aisle}-{column}-{level}` con índice único parcial por warehouse (duplicados →
+  NULL + excepción), HU `STORED` desde LPNs con ubicación existente, enlace de lotes por
+  (product_sku, batch_number) único, y recálculo de capacidad desde stock real. Agregado Warehouse
+  con REST aditivo `GET/POST /api/v1/warehouses` + `GET /{id}`, tenant fail-closed desde
+  TenantContext. `LocationType` derivado en dominio; `LocationResponse` gana `locationType` y
+  `physicalAddress` (compat: constructores previos intactos). Desviaciones: FK
+  `current_location_code` se crea igual (con reconciliación previa, no rompe), y
+  `CreateLocationRequest` gana `warehouseId` opcional para poder generar dirección en runtime.
+  Tests: RED observado (8 fallos de migración; luego compilación de agregado) → GREEN
+  FlywayV4V5MigrationIntegrationTest 8/8 y WarehouseLocationAggregateIntegrationTest 8/8;
+  corrida completa accidental posterior también 100% verde (preserva B1). Docker levantado
+  para Testcontainers.

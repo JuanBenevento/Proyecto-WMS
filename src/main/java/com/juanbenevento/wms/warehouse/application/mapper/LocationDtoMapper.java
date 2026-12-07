@@ -46,7 +46,9 @@ public class LocationDtoMapper {
                 location.getMaxVolume(),
                 location.getCurrentVolume(),
                 occupancyPercent.setScale(2, RoundingMode.HALF_UP),
-                itemResponses
+                itemResponses,
+                location.getLocationType() != null ? location.getLocationType().name() : null,
+                location.getPhysicalAddress()
         );
     }
 }

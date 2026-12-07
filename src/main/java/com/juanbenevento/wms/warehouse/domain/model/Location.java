@@ -9,6 +9,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Getter
 public class Location {
@@ -17,6 +18,9 @@ public class Location {
     private final String column;
     private final String level;
     private final ZoneType zoneType;
+    private final LocationType locationType;
+    private final UUID warehouseId;
+    private final String physicalAddress;
     private final BigDecimal maxWeight;
     private final BigDecimal maxVolume;
     private final List<InventoryItem> items;
@@ -28,11 +32,24 @@ public class Location {
                     String aisle, String column, String level,
                     ZoneType zoneType, BigDecimal maxWeight, BigDecimal maxVolume,
                     List<InventoryItem> items, Long version) {
+        this(locationCode, aisle, column, level, zoneType,
+                deriveLocationType(zoneType, aisle), null, null,
+                maxWeight, maxVolume, items, version);
+    }
+
+    public Location(String locationCode,
+                    String aisle, String column, String level,
+                    ZoneType zoneType, LocationType locationType, UUID warehouseId, String physicalAddress,
+                    BigDecimal maxWeight, BigDecimal maxVolume,
+                    List<InventoryItem> items, Long version) {
         this.locationCode = locationCode;
         this.aisle = aisle;
         this.column = column;
         this.level = level;
         this.zoneType = zoneType;
+        this.locationType = (locationType != null) ? locationType : deriveLocationType(zoneType, aisle);
+        this.warehouseId = warehouseId;
+        this.physicalAddress = physicalAddress;
         this.maxWeight = maxWeight;
         this.maxVolume = maxVolume;
         this.items = (items != null) ? new ArrayList<>(items) : new ArrayList<>();
@@ -54,11 +71,43 @@ public class Location {
     // --- LÓGICA DE NEGOCIO Y COMPORTAMIENTO ---
 
     public boolean isOperational() {
-        return zoneType == ZoneType.RECEIVING_AREA ||
-                zoneType == ZoneType.DISPATCH_AREA ||
-                zoneType == ZoneType.DOCK_DOOR ||
-                zoneType == ZoneType.PICKING_AREA ||
-                zoneType == ZoneType.YARD;
+        return isOperationalZone(this.zoneType);
+    }
+
+    private static boolean isOperationalZone(ZoneType zone) {
+        return zone == ZoneType.RECEIVING_AREA ||
+                zone == ZoneType.DISPATCH_AREA ||
+                zone == ZoneType.DOCK_DOOR ||
+                zone == ZoneType.PICKING_AREA ||
+                zone == ZoneType.YARD;
+    }
+
+    /**
+     * Regla de default (D6): las áreas operativas son FLOOR; toda posición
+     * de rack es SELECTIVE. PENETRABLE solo se asigna explícitamente.
+     */
+    public static LocationType deriveLocationType(ZoneType zone, String aisle) {
+        if (zone == ZoneType.RECEIVING_AREA ||
+                zone == ZoneType.DISPATCH_AREA ||
+                zone == ZoneType.DOCK_DOOR ||
+                zone == ZoneType.PICKING_AREA ||
+                zone == ZoneType.YARD) {
+            return LocationType.FLOOR;
+        }
+        return LocationType.SELECTIVE;
+    }
+
+    /**
+     * Dirección física determinista: {warehouseCode}-{aisle}-{column}-{level}
+     * (ej. "DEP-01-A-01-02-03"). Solo aplica a posiciones con coordenadas
+     * completas; devuelve null si falta alguna.
+     */
+    public static String formatPhysicalAddress(String warehouseCode, String aisle, String column, String level) {
+        if (warehouseCode == null || warehouseCode.isBlank()) return null;
+        if (aisle == null || aisle.isBlank()) return null;
+        if (column == null || column.isBlank()) return null;
+        if (level == null || level.isBlank()) return null;
+        return warehouseCode + "-" + aisle + "-" + column + "-" + level;
     }
 
     public boolean isStorage() {
