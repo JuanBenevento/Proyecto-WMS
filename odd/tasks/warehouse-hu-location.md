@@ -65,6 +65,20 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
   limpio (solo `odd/tasks/real-persistence.md` modificado, preexistente y ajeno). Siguiente
   sesión: reconciliar y relanzar T5 (Fase 3, ítems 3.1–3.4) desde cero, con la corrección de
   no ejecutar Maven bloqueante (lotes de 2–4 clases de test por comando).
+- **L7** (2026-12-08): T5 Fase 3 ejecutada. 3.1 `MaterialProfile` (perfil de medida,
+  conversiones, `lotMixingAllowed`) commiteado `43af917` con prueba de unidad verde.
+  3.2 `ReceiveMaterialUseCase` (recepción transaccional única: valida perfil/lote/ubicación/
+  capacidad, crea o reutiliza lote, HU con LPN, stock, item y movimiento en una transacción,
+  fallo cerrado por tenant) y 3.3 fachadas (`InboundService` `/receive`,
+  `RegisterReceiptService` `/receipts` delegan al caso de uso; mismo modelo canonical S12)
+  commiteados `f6e9ca8` (enmendado: `InventoryServiceTest` ajustado a la fachada).
+  Pruebas unitarias verdes: `MaterialProfileTest`, `InboundServiceTest`,
+  `InventoryServiceTest`. 3.4 `ReceptionCanonicalIntegrationTest` (contrato `/receive` vs
+  `/receipts`, reuso de lote, conversion de unidades, sin estados parciales) escrita y
+  compilada, pero NO ejecutable en este entorno: no hay Docker para Testcontainers.
+  Pendiente: ejecutar 3.4 y lote de integración (incluido `HandlingUnitIntegrationTest` de
+  T4) cuando haya Docker; stashes@{0,1} sin descartar (evidencia de sesion previa); continuar
+  con Fase 4 (FIFO/FEFO real, frontend, suite completa).
 - **L4** (2026-12-07, T3 Fase 1 implementada, sin commit — el commit lo decide el orquestador):
   ítems 1.2–1.7 completos. V4 crea `warehouses`, `handling_units` y extiende `locations`
   (`location_type` NOT NULL con regla de default D6, `warehouse_id` nullable, `physical_address`)
