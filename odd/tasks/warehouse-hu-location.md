@@ -35,7 +35,7 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
 | T1 | — | Spec openspec (`specs/warehouse-hu-location/spec.md`) | 7c33c82 |
 | T2 | — | `design.md` y `tasks.md` del change | 7c33c82 |
 | T3 | S1,S2,S8 | Fase 1: V4+, Warehouse, LocationType, direcciones, backfill | 2e86f54 |
-| T4 | S1,S3,S4,S13 | Fase 2: HU, identidad/FKs, capacidad persistente | pendiente |
+| T4 | S1,S3,S4,S13 | Fase 2: HU, identidad/FKs, capacidad persistente | 34de482 |
 | T5 | S5,S9,S12 | Fase 3: recepción canónica + fachada común compatible | pendiente |
 | T6 | S6,S7,S10,S13,S14 | Fase 4: FIFO/FEFO real, unidades, frontend, pruebas | pendiente |
 
@@ -53,6 +53,18 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
   `feat/warehouse-hu-location` (desde `feat/real-persistence`), commit `7c33c82`.
   Explorador delegado `gentle-ai-explore` no disponible (fallo de arranque, no reintentado);
   exploración inline acotada. Siguiente: Fase 1 (T3).
+- **L4** (2026-12-07): Fase 1 (T3) implementada por writer, commiteada `2e86f54`; spot check
+  47/47 verde; evaluación nativa riesgo medio, revisión no vencida.
+- **L5** (2026-12-07): Fase 2 (T4) implementada por writer, commiteada `34de482`; spot check
+  ~110 tests verde; evaluación nativa riesgo medio, revisión no vencida. Nota: quedan dos
+  stashes sin descartar (stash@{0} snapshot del writer NO idéntico al árbol; stash@{1}
+  preexistente de dev) — decidir en próxima sesión.
+- **L6** (2026-12-07): Sesión cerrada a pedido del usuario durante Fase 3 (T5). El primer
+  writer de T5 hizo timeout por comando Maven bloqueante SIN dejar cambios de código; su
+  reanudación fue cancelada limpiamente al arrancar (0 turnos). El árbol quedó en `34de482`
+  limpio (solo `odd/tasks/real-persistence.md` modificado, preexistente y ajeno). Siguiente
+  sesión: reconciliar y relanzar T5 (Fase 3, ítems 3.1–3.4) desde cero, con la corrección de
+  no ejecutar Maven bloqueante (lotes de 2–4 clases de test por comando).
 - **L4** (2026-12-07, T3 Fase 1 implementada, sin commit — el commit lo decide el orquestador):
   ítems 1.2–1.7 completos. V4 crea `warehouses`, `handling_units` y extiende `locations`
   (`location_type` NOT NULL con regla de default D6, `warehouse_id` nullable, `physical_address`)
