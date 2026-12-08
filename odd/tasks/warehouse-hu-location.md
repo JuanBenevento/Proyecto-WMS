@@ -88,16 +88,17 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
   `LotTest`, `LotStatusTest`, `InventoryMovementTest`, `TemperatureRangeTest`,
   `MaterialProfileTest`, `InboundServiceTest`, `InventoryServiceTest`,
   `FifoAllocationStrategyTest`, `FefoAllocationStrategyTest`.
-- **L9** (2026-12-08): T6 Fase 4 — ítem 4.2 frontend ejecutado (parte). Modelos/DTOs:
-  `HandlingUnitModel`, `MaterialProfileModel`, `UnitOfMeasure`, `huId`/`lotId` en
-  `InventoryItemModel`, `LocationType` enum + `locationType`/`physicalAddress` en
-  `LocationModel`/`LocationDto`/`LocationMapper`/`CreateLocationCommand`. Recepción con
-  unidad de medida (`unit` en `ReceiveCommand`/`ReceiveRequestDto`/`InventoryMapper`/
-  `receive.component`). Ubicación con `locationType` en UI (columna en `location-list`,
-  select en `location-form`). Frontend NO compilado: `wms-frontend` no tiene
-  `node_modules` (falta `npm install`, pendiente de tu autorización).
-  Pendiente: 4.2c (listado/movimiento de HUs), 4.3 (tests aislamiento), 4.4 (docs),
-  4.5 (suite completa — requiere Docker). Stashes@{0,1} sin descartar.
+- **L9** (2026-12-08): T6 Fase 4 — ítem 4.2 frontend completo y compilado (`npm run build` verde).
+  4.2a/4.2b: modelos `HandlingUnitModel`, `MaterialProfileModel`, `UnitOfMeasure`; `huId`/`lotId` en
+  `InventoryItemModel`; `unit` en recepción. 4.2d: `LocationType` en UI (columna + select).
+  4.2c: listado y movimiento de HUs — `HandlingUnitRepository` puerto, `HandlingUnitApiAdapter`
+  (endpoints `GET/POST /api/v1/handling-units`), casos de uso `GetHandlingUnitsUseCase` /
+  `MoveHandlingUnitUseCase`, componentes `handling-units-list` y `handling-unit-move`, rutas
+  en `inventory.routes.ts`.
+- **L10** (2026-12-08): Pendiente: 4.3 (tests aislamiento multi-tenant), 4.4 (docs
+  CURRENT_STATE/README/ARCHITECTURE + deprecaciones), 4.5 (suite completa `mvnw clean verify`
+  — requiere Docker). 3.4 `ReceptionCanonicalIntegrationTest` y `HandlingUnitIntegrationTest`
+  (T4) escritos y compilados, no ejecutables sin Docker. Stashes@{0,1} sin descartar.
 - **L4** (2026-12-07, T3 Fase 1 implementada, sin commit — el commit lo decide el orquestador):
   ítems 1.2–1.7 completos. V4 crea `warehouses`, `handling_units` y extiende `locations`
   (`location_type` NOT NULL con regla de default D6, `warehouse_id` nullable, `physical_address`)
