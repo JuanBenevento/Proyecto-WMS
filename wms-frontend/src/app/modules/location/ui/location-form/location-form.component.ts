@@ -4,7 +4,8 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { ManageLocationUseCase } from '../../application/usecases/manage-location.usecase';
 import { CreateLocationCommand } from '../../domain/ports/commands/create-location.command';
-import { ZoneType } from '../../domain/models/location.model';
+import { ZoneType, LocationModel } from '../../domain/models/location.model';
+import { LocationType } from '../../domain/models/location-type.model';
 import Swal from 'sweetalert2';
 
 @Component({
@@ -43,6 +44,12 @@ export class LocationFormComponent implements OnInit {
     { value: ZoneType.YARD, label: 'Patio de Maniobras' }
   ];
 
+  locationTypes = [
+    { value: LocationType.SELECTIVE, label: 'Selectivo (Rack)' },
+    { value: LocationType.PENETRABLE, label: 'Penetrable (Drive-in)' },
+    { value: LocationType.FLOOR, label: 'Piso (Operativo)' }
+  ];
+
   constructor(
     private fb: FormBuilder,
     private useCase: ManageLocationUseCase,
@@ -76,6 +83,7 @@ export class LocationFormComponent implements OnInit {
       
       // --- COMUNES ---
       zoneType: [ZoneType.DRY_STORAGE, Validators.required],
+      locationType: [LocationType.SELECTIVE],
       maxWeight: [1000, [Validators.required, Validators.min(1), Validators.max(100000)]],
       maxVolume: [1000000, [Validators.required, Validators.min(1)]]
     });
@@ -173,6 +181,7 @@ export class LocationFormComponent implements OnInit {
         // 2. Cargar datos
         this.form.patchValue({
           zoneType: loc.zoneType,
+          locationType: loc.locationType || LocationType.SELECTIVE,
           maxWeight: loc.maxWeight,
           maxVolume: loc.maxVolume,
           
@@ -220,6 +229,7 @@ export class LocationFormComponent implements OnInit {
     const command: CreateLocationCommand = {
       locationCode: finalCode,
       zoneType: raw.zoneType, // Usamos raw para obtener valor aunque esté disabled
+      locationType: raw.locationType || LocationType.SELECTIVE,
       maxWeight: raw.maxWeight,
       maxVolume: raw.maxVolume
     };

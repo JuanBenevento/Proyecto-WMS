@@ -88,8 +88,16 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
   `LotTest`, `LotStatusTest`, `InventoryMovementTest`, `TemperatureRangeTest`,
   `MaterialProfileTest`, `InboundServiceTest`, `InventoryServiceTest`,
   `FifoAllocationStrategyTest`, `FefoAllocationStrategyTest`.
-  Pendiente: ejecutar 3.4 y lote de integración cuando haya Docker; continuar con
-  4.2 frontend, 4.3 tests aislamiento, 4.4 docs, 4.5 suite completa.
+- **L9** (2026-12-08): T6 Fase 4 — ítem 4.2 frontend ejecutado (parte). Modelos/DTOs:
+  `HandlingUnitModel`, `MaterialProfileModel`, `UnitOfMeasure`, `huId`/`lotId` en
+  `InventoryItemModel`, `LocationType` enum + `locationType`/`physicalAddress` en
+  `LocationModel`/`LocationDto`/`LocationMapper`/`CreateLocationCommand`. Recepción con
+  unidad de medida (`unit` en `ReceiveCommand`/`ReceiveRequestDto`/`InventoryMapper`/
+  `receive.component`). Ubicación con `locationType` en UI (columna en `location-list`,
+  select en `location-form`). Frontend NO compilado: `wms-frontend` no tiene
+  `node_modules` (falta `npm install`, pendiente de tu autorización).
+  Pendiente: 4.2c (listado/movimiento de HUs), 4.3 (tests aislamiento), 4.4 (docs),
+  4.5 (suite completa — requiere Docker). Stashes@{0,1} sin descartar.
 - **L4** (2026-12-07, T3 Fase 1 implementada, sin commit — el commit lo decide el orquestador):
   ítems 1.2–1.7 completos. V4 crea `warehouses`, `handling_units` y extiende `locations`
   (`location_type` NOT NULL con regla de default D6, `warehouse_id` nullable, `physical_address`)
