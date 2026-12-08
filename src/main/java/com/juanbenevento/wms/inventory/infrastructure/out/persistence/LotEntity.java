@@ -77,6 +77,9 @@ public class LotEntity {
     @Column(name = "created_by")
     private String createdBy;
 
+    @Column(name = "received_at")
+    private LocalDateTime receivedAt;
+
     public static LotEntity from(Lot lot) {
         LotEntity entity = new LotEntity();
         entity.setLotNumber(lot.getLotNumber());
@@ -97,6 +100,7 @@ public class LotEntity {
         entity.setCreatedAt(lot.getCreatedAt());
         entity.setUpdatedAt(lot.getUpdatedAt());
         entity.setCreatedBy(lot.getCreatedBy());
+        entity.setReceivedAt(lot.getReceivedAt());
         return entity;
     }
 
@@ -106,6 +110,6 @@ public class LotEntity {
                 : TemperatureRange.of(minTemperature, maxTemperature);
         return Lot.reconstitute(lotNumber, productSku, batchNumber, productionDate, origin,
                 status, expiryDate, range, netWeight, grossWeight, metadata,
-                createdAt, updatedAt, createdBy);
+                createdAt, updatedAt, createdBy, receivedAt);
     }
 }

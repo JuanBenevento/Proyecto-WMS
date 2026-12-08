@@ -37,7 +37,7 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
 | T3 | S1,S2,S8 | Fase 1: V4+, Warehouse, LocationType, direcciones, backfill | 2e86f54 |
 | T4 | S1,S3,S4,S13 | Fase 2: HU, identidad/FKs, capacidad persistente | 34de482 |
 | T5 | S5,S9,S12 | Fase 3: recepción canónica + fachada común compatible | pendiente |
-| T6 | S6,S7,S10,S13,S14 | Fase 4: FIFO/FEFO real, unidades, frontend, pruebas | pendiente |
+| T6 | S6,S7,S10,S13,S14 | Fase 4: FIFO/FEFO real, unidades, frontend, pruebas | en marcha |
 
 ## Log
 
@@ -76,9 +76,20 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
   `InventoryServiceTest`. 3.4 `ReceptionCanonicalIntegrationTest` (contrato `/receive` vs
   `/receipts`, reuso de lote, conversion de unidades, sin estados parciales) escrita y
   compilada, pero NO ejecutable en este entorno: no hay Docker para Testcontainers.
-  Pendiente: ejecutar 3.4 y lote de integración (incluido `HandlingUnitIntegrationTest` de
-  T4) cuando haya Docker; stashes@{0,1} sin descartar (evidencia de sesion previa); continuar
-  con Fase 4 (FIFO/FEFO real, frontend, suite completa).
+- **L8** (2026-12-08): T6 Fase 4 — ítem 4.1 FIFO/FEFO real ejecutado. Eliminado el
+  placeholder `100` de disponibilidad en `FifoAllocationStrategy` y
+  `FefoAllocationStrategy`: ahora suman la cantidad real de `InventoryItem` vinculado al
+  lote (status AVAILABLE). `FifoAllocationStrategy` ordena por `receivedAt` real del lote
+  (no por `productionDate`). Agregado `receivedAt` a `Lot` (factory `createReceived`,
+  entidad `LotEntity`, migración `V8__lot_received_at.sql`); `ReceiveMaterialService`
+  persiste el `receivedAt` real al crear el lote. Pruebas: `FifoAllocationStrategyTest`
+  (nuevo: orden, disponibilidad efectiva, no sobre-asignación, excluye expirados) y
+  `FefoAllocationStrategyTest` actualizado al nuevo constructor. Tests verdes:
+  `LotTest`, `LotStatusTest`, `InventoryMovementTest`, `TemperatureRangeTest`,
+  `MaterialProfileTest`, `InboundServiceTest`, `InventoryServiceTest`,
+  `FifoAllocationStrategyTest`, `FefoAllocationStrategyTest`.
+  Pendiente: ejecutar 3.4 y lote de integración cuando haya Docker; continuar con
+  4.2 frontend, 4.3 tests aislamiento, 4.4 docs, 4.5 suite completa.
 - **L4** (2026-12-07, T3 Fase 1 implementada, sin commit — el commit lo decide el orquestador):
   ítems 1.2–1.7 completos. V4 crea `warehouses`, `handling_units` y extiende `locations`
   (`location_type` NOT NULL con regla de default D6, `warehouse_id` nullable, `physical_address`)

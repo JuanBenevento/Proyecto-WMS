@@ -122,10 +122,11 @@ public class ReceiveMaterialService implements ReceiveMaterialUseCase {
         TemperatureRange temperatureRange = temperatureRange(command);
         Map<String, String> metadata = command.metadata() != null ? command.metadata() : Map.of();
 
-        return Lot.create(
+        return Lot.createReceived(
                 lotNumber, command.productSku(), command.batchNumber(),
                 command.productionDate(), command.origin(), command.expiryDate(),
-                temperatureRange, command.netWeight(), command.grossWeight(), metadata);
+                temperatureRange, command.netWeight(), command.grossWeight(),
+                metadata, command.receivedAt());
     }
 
     private TemperatureRange temperatureRange(ReceiveMaterialCommand command) {
