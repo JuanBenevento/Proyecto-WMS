@@ -104,13 +104,15 @@ public class Lot {
     private final LocalDateTime createdAt;
     private final LocalDateTime updatedAt;
     private final String createdBy;
+    private final LocalDateTime receivedAt;
 
     // ============== CONSTRUCTOR ==============
 
     private Lot(String lotNumber, String productSku, String batchNumber,
             LocalDate productionDate, String origin, LotStatus status, LocalDate expiryDate,
             TemperatureRange temperatureRange, BigDecimal netWeight, BigDecimal grossWeight,
-            Map<String, String> metadata, LocalDateTime createdAt, LocalDateTime updatedAt, String createdBy) {
+            Map<String, String> metadata, LocalDateTime createdAt, LocalDateTime updatedAt,
+            String createdBy, LocalDateTime receivedAt) {
         this.lotNumber = lotNumber;
         this.productSku = productSku;
         this.batchNumber = batchNumber;
@@ -125,6 +127,7 @@ public class Lot {
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.createdBy = createdBy;
+        this.receivedAt = receivedAt;
     }
 
     // ============== FACTORY METHODS ==============
@@ -174,7 +177,44 @@ public class Lot {
                 metadata,
                 now,
                 now,
-                "SYSTEM"
+                "SYSTEM",
+                null // receivedAt: set via createReceived() when known at reception time
+        );
+    }
+
+    /**
+     * Factory method to create a new Lot on receipt with a known reception
+     * timestamp (warehouse-hu-location, Fase 4, S7). {@code receivedAt} is used
+     * for FIFO ordering and must reflect the real reception moment.
+     */
+    public static Lot createReceived(String lotNumber, String productSku, String batchNumber,
+            LocalDate productionDate, String origin, LocalDate expiryDate,
+            TemperatureRange temperatureRange, BigDecimal netWeight, BigDecimal grossWeight,
+            Map<String, String> metadata, LocalDateTime receivedAt) {
+        if (lotNumber == null || lotNumber.isBlank()) {
+            throw new IllegalArgumentException("Lot number is required");
+        }
+        if (productSku == null || productSku.isBlank()) {
+            throw new IllegalArgumentException("Product SKU is required");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        return new Lot(
+                lotNumber,
+                productSku,
+                batchNumber,
+                productionDate,
+                origin,
+                LotStatus.ACTIVE,
+                expiryDate,
+                temperatureRange,
+                netWeight,
+                grossWeight,
+                metadata,
+                now,
+                now,
+                "SYSTEM",
+                receivedAt != null ? receivedAt : now
         );
     }
 
@@ -188,7 +228,7 @@ public class Lot {
             LocalDate productionDate, String origin, LotStatus status, LocalDate expiryDate,
             TemperatureRange temperatureRange, BigDecimal netWeight, BigDecimal grossWeight,
             Map<String, String> metadata, LocalDateTime createdAt, LocalDateTime updatedAt,
-            String createdBy) {
+            String createdBy, LocalDateTime receivedAt) {
         if (lotNumber == null || lotNumber.isBlank()) {
             throw new IllegalArgumentException("Lot number is required");
         }
@@ -201,7 +241,7 @@ public class Lot {
         return new Lot(lotNumber, productSku, batchNumber, productionDate, origin, status,
                 expiryDate, temperatureRange, netWeight, grossWeight,
                 metadata == null ? Map.of() : metadata,
-                createdAt, updatedAt, createdBy);
+                createdAt, updatedAt, createdBy, receivedAt);
     }
 
     // ============== STATUS TRANSITIONS ==============
@@ -349,7 +389,8 @@ public class Lot {
                 this.metadata,
                 this.createdAt,
                 LocalDateTime.now(),
-                this.createdBy
+                this.createdBy,
+                this.receivedAt
         );
     }
 

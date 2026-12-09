@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/locations")
@@ -42,7 +43,8 @@ public class LocationController {
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<LocationResponse> createLocation(@RequestBody @Valid CreateLocationRequest request) {
         CreateLocationCommand command = new CreateLocationCommand(
-                request.locationCode(), request.zoneType(), request.maxWeight(), request.maxVolume()
+                request.locationCode(), request.zoneType(), request.maxWeight(), request.maxVolume(),
+                request.warehouseId()
         );
         return new ResponseEntity<>(manageLocationUseCase.createLocation(command), HttpStatus.CREATED);
     }
@@ -91,6 +93,8 @@ public class LocationController {
             @Schema(example = "A-01-01-1") @NotBlank String locationCode,
             @Schema(example = "DRY_STORAGE") @NotNull ZoneType zoneType,
             @Schema(example = "1000.0") @NotNull @Positive BigDecimal maxWeight,
-            @Schema(example = "2000000.0") @NotNull @Positive BigDecimal maxVolume
+            @Schema(example = "2000000.0") @NotNull @Positive BigDecimal maxVolume,
+            @Schema(description = "Depósito al que pertenece la ubicación (opcional; genera la dirección física).",
+                    example = "5c7e1b2a-0000-0000-0000-000000000000") UUID warehouseId
     ) {}
 }

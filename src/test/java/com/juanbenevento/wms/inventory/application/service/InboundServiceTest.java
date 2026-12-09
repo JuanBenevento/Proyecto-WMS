@@ -1,19 +1,18 @@
 package com.juanbenevento.wms.inventory.application.service;
 
 import com.juanbenevento.wms.catalog.application.port.out.ProductRepositoryPort;
-import com.juanbenevento.wms.catalog.domain.model.Product;
-import com.juanbenevento.wms.inventory.application.mapper.InventoryMapper;
-import com.juanbenevento.wms.inventory.application.port.in.command.ReceiveInventoryCommand;
-import com.juanbenevento.wms.inventory.application.port.in.dto.InventoryItemResponse;
-import com.juanbenevento.wms.inventory.application.port.out.InventoryRepositoryPort;
 import com.juanbenevento.wms.catalog.domain.exception.ProductNotFoundException;
-import com.juanbenevento.wms.inventory.domain.model.InventoryItem;
-import com.juanbenevento.wms.warehouse.application.port.out.LocationRepositoryPort;
-import com.juanbenevento.wms.warehouse.domain.exception.LocationNotFoundException;
-import com.juanbenevento.wms.warehouse.domain.model.Location;
-import com.juanbenevento.wms.warehouse.domain.model.ZoneType;
-import com.juanbenevento.wms.shared.domain.valueobject.Dimensions;
+import com.juanbenevento.wms.catalog.domain.model.Product;
+import com.juanbenevento.wms.inventory.application.port.in.command.ReceiveInventoryCommand;
+import com.juanbenevento.wms.inventory.application.port.in.command.ReceiveMaterialCommand;
+import com.juanbenevento.wms.inventory.application.port.in.dto.InventoryItemResponse;
+import com.juanbenevento.wms.inventory.application.port.in.dto.ReceiveMaterialResponse;
+import com.juanbenevento.wms.inventory.application.port.in.usecases.ReceiveMaterialUseCase;
 import com.juanbenevento.wms.inventory.domain.event.StockReceivedEvent;
+import com.juanbenevento.wms.inventory.domain.model.MaterialProfile;
+import com.juanbenevento.wms.warehouse.domain.exception.LocationNotFoundException;
+import com.juanbenevento.wms.shared.domain.valueobject.Dimensions;
+import com.juanbenevento.wms.shared.domain.valueobject.WmsConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,36 +25,33 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
+import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class InboundServiceTest {
 
     @Mock
-    private InventoryRepositoryPort inventoryRepository;
-
-    @Mock
     private ProductRepositoryPort productRepository;
 
     @Mock
-    private LocationRepositoryPort locationRepository;
+    private ReceiveMaterialUseCase receiveMaterialUseCase;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
-
-    @Mock
-    private InventoryMapper mapper;
 
     @InjectMocks
     private InboundService inboundService;
 
     private Product testProduct;
-    private Location testLocation;
 
     @BeforeEach
     void setUp() {
@@ -65,151 +61,71 @@ class InboundServiceTest {
                 "Test description",
                 new Dimensions(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.TEN)
         );
-
-        testLocation = Location.createOperationalArea(
-                "RECEIVING-1",
-                ZoneType.RECEIVING_AREA,
-                BigDecimal.valueOf(1000),
-                BigDecimal.valueOf(100)
-        );
     }
 
     @Test
-    @DisplayName("Debe recibir inventario exitosamente cuando producto y ubicación existen")
+    @DisplayName("Debe recibir exitosamente delegando en el caso de uso canonical")
     void receiveInventory_Success() {
-        // Given - Command: productSku, quantity, locationCode, batchNumber, expiryDate
         LocalDate expiryDate = LocalDate.now().plusDays(30);
         ReceiveInventoryCommand command = new ReceiveInventoryCommand(
-                "SKU-TEST",
-                BigDecimal.valueOf(10),
-                "RECEIVING-1",
-                "BATCH-001",
-                expiryDate
-        );
+                "SKU-TEST", BigDecimal.valueOf(10), "RECEIVING-1", "BATCH-001", expiryDate);
 
-        InventoryItemResponse expectedResponse = new InventoryItemResponse(
-                "LPN-TEST1234",
-                "SKU-TEST",
-                "Producto Test",
-                BigDecimal.valueOf(10),
-                "IN_QUALITY_CHECK",
-                "BATCH-001",
-                expiryDate,
-                "RECEIVING-1"
-        );
+        ReceiveMaterialResponse materialResponse = new ReceiveMaterialResponse(
+                "LOT-123", "LPN-TEST1234", UUID.randomUUID(),
+                "SKU-TEST", BigDecimal.valueOf(10), MaterialProfile.UnitOfMeasure.UNIDADES,
+                "RECEIVING-1", LocalDateTime.now(), WmsConstants.SYSTEM_USER);
 
         when(productRepository.findBySku("SKU-TEST")).thenReturn(Optional.of(testProduct));
-        when(locationRepository.findByCode("RECEIVING-1")).thenReturn(Optional.of(testLocation));
-        when(inventoryRepository.save(any(InventoryItem.class))).thenAnswer(i -> i.getArgument(0));
-        when(locationRepository.save(any(Location.class))).thenAnswer(i -> i.getArgument(0));
-        when(mapper.toItemResponse(any(InventoryItem.class))).thenReturn(expectedResponse);
+        when(receiveMaterialUseCase.receiveMaterial(any(ReceiveMaterialCommand.class)))
+                .thenReturn(materialResponse);
 
-        // When
         InventoryItemResponse result = inboundService.receiveInventory(command);
 
-        // Then
-        assertNotNull(result);
-        assertEquals("SKU-TEST", result.sku());
-        assertEquals(BigDecimal.valueOf(10), result.quantity());
-        assertEquals("RECEIVING-1", result.locationCode());
+        assertThat(result.sku()).isEqualTo("SKU-TEST");
+        assertThat(result.quantity()).isEqualByComparingTo(BigDecimal.valueOf(10));
+        assertThat(result.status()).isEqualTo("IN_QUALITY_CHECK");
+        assertThat(result.locationCode()).isEqualTo("RECEIVING-1");
 
-        // Verify repository calls
-        verify(inventoryRepository).save(any(InventoryItem.class));
-        verify(locationRepository).save(any(Location.class));
+        ArgumentCaptor<ReceiveMaterialCommand> captor = ArgumentCaptor.forClass(ReceiveMaterialCommand.class);
+        verify(receiveMaterialUseCase).receiveMaterial(captor.capture());
+        ReceiveMaterialCommand captured = captor.getValue();
+        assertThat(captured.quantity()).isEqualByComparingTo(BigDecimal.valueOf(10));
+        assertThat(captured.unit()).isEqualTo(MaterialProfile.UnitOfMeasure.UNIDADES);
+        assertThat(captured.locationCode()).isEqualTo("RECEIVING-1");
+        assertThat(captured.batchNumber()).isEqualTo("BATCH-001");
+        assertThat(captured.performedBy()).isEqualTo(WmsConstants.SYSTEM_USER);
+
         verify(eventPublisher).publishEvent(any(StockReceivedEvent.class));
     }
 
     @Test
-    @DisplayName("Debe lanzar ProductNotFoundException cuando el producto no existe")
+    @DisplayName("ProductNotFound cuando el producto no existe, sin delegar al caso de uso")
     void receiveInventory_ProductNotFound() {
-        // Given
         ReceiveInventoryCommand command = new ReceiveInventoryCommand(
-                "INVALID-SKU",
-                BigDecimal.valueOf(10),
-                "RECEIVING-1",
-                "BATCH-001",
-                LocalDate.now().plusDays(30)
-        );
-
+                "INVALID-SKU", BigDecimal.valueOf(10), "RECEIVING-1", "BATCH-001",
+                LocalDate.now().plusDays(30));
         when(productRepository.findBySku("INVALID-SKU")).thenReturn(Optional.empty());
 
-        // When/Then
-        ProductNotFoundException exception = assertThrows(
-                ProductNotFoundException.class,
-                () -> inboundService.receiveInventory(command)
-        );
+        assertThrows(ProductNotFoundException.class,
+                () -> inboundService.receiveInventory(command));
 
-        assertTrue(exception.getMessage().contains("INVALID-SKU"));
-        verify(inventoryRepository, never()).save(any());
+        verify(receiveMaterialUseCase, never()).receiveMaterial(any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
-    @DisplayName("Debe lanzar LocationNotFoundException cuando la ubicación no existe")
+    @DisplayName("Propaga LocationNotFoundException del caso de uso canonical")
     void receiveInventory_LocationNotFound() {
-        // Given
         ReceiveInventoryCommand command = new ReceiveInventoryCommand(
-                "SKU-TEST",
-                BigDecimal.valueOf(10),
-                "INVALID-LOC",
-                "BATCH-001",
-                LocalDate.now().plusDays(30)
-        );
-
+                "SKU-TEST", BigDecimal.valueOf(10), "INVALID-LOC", "BATCH-001",
+                LocalDate.now().plusDays(30));
         when(productRepository.findBySku("SKU-TEST")).thenReturn(Optional.of(testProduct));
-        when(locationRepository.findByCode("INVALID-LOC")).thenReturn(Optional.empty());
+        when(receiveMaterialUseCase.receiveMaterial(any()))
+                .thenThrow(new LocationNotFoundException("INVALID-LOC"));
 
-        // When/Then
-        LocationNotFoundException exception = assertThrows(
-                LocationNotFoundException.class,
-                () -> inboundService.receiveInventory(command)
-        );
+        assertThrows(LocationNotFoundException.class,
+                () -> inboundService.receiveInventory(command));
 
-        assertTrue(exception.getMessage().contains("INVALID-LOC"));
-        verify(inventoryRepository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any());
-    }
-
-    @Test
-    @DisplayName("Debe generar LPN y BatchNumber correctamente")
-    void receiveInventory_GeneratesLpnAndBatchNumber() {
-        // Given
-        LocalDate expiryDate = LocalDate.now().plusDays(60);
-        ReceiveInventoryCommand command = new ReceiveInventoryCommand(
-                "SKU-TEST",
-                BigDecimal.valueOf(5),
-                "RECEIVING-1",
-                "BATCH-NEW-001",
-                expiryDate
-        );
-
-        InventoryItemResponse response = new InventoryItemResponse(
-                "LPN-12345678",
-                "SKU-TEST",
-                "Producto Test",
-                BigDecimal.valueOf(5),
-                "IN_QUALITY_CHECK",
-                "BATCH-NEW-001",
-                expiryDate,
-                "RECEIVING-1"
-        );
-
-        when(productRepository.findBySku("SKU-TEST")).thenReturn(Optional.of(testProduct));
-        when(locationRepository.findByCode("RECEIVING-1")).thenReturn(Optional.of(testLocation));
-        when(inventoryRepository.save(any(InventoryItem.class))).thenAnswer(i -> i.getArgument(0));
-        when(locationRepository.save(any(Location.class))).thenAnswer(i -> i.getArgument(0));
-        when(mapper.toItemResponse(any(InventoryItem.class))).thenReturn(response);
-
-        // When
-        InventoryItemResponse result = inboundService.receiveInventory(command);
-
-        // Then
-        ArgumentCaptor<InventoryItem> itemCaptor = ArgumentCaptor.forClass(InventoryItem.class);
-        verify(mapper).toItemResponse(itemCaptor.capture());
-
-        InventoryItem capturedItem = itemCaptor.getValue();
-        assertNotNull(capturedItem.getLpn());
-        assertNotNull(capturedItem.getBatchNumber());
-        assertEquals("BATCH-NEW-001", capturedItem.getBatchNumber().getValue());
     }
 }

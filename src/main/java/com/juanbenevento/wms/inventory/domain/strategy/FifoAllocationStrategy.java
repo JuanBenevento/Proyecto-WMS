@@ -1,8 +1,11 @@
 package com.juanbenevento.wms.inventory.domain.strategy;
 
 import com.juanbenevento.wms.inventory.application.port.in.AllocationStrategy;
+import com.juanbenevento.wms.inventory.application.port.out.InventoryRepositoryPort;
 import com.juanbenevento.wms.inventory.application.port.out.LotRepository;
 import com.juanbenevento.wms.inventory.domain.model.AllocationContext;
+import com.juanbenevento.wms.inventory.domain.model.InventoryItem;
+import com.juanbenevento.wms.inventory.domain.model.InventoryStatus;
 import com.juanbenevento.wms.inventory.domain.model.Lot;
 import com.juanbenevento.wms.inventory.domain.model.LotAllocation;
 import com.juanbenevento.wms.inventory.domain.model.LotStatus;
@@ -16,13 +19,15 @@ import java.util.stream.Collectors;
 
 /**
  * First In First Out (FIFO) allocation strategy.
- * Prioritizes oldest production date for metalworking/manufacturing.
+ * Prioritizes oldest reception date for metalworking/manufacturing.
  *
  * <p>This strategy:
  * <ul>
- *   <li>Orders lots by productionDate ASC (oldest first)</li>
+ *   <li>Orders lots by {@code receivedAt} ASC (oldest reception first)</li>
  *   <li>Excludes EXPIRED, EXHAUSTED lots (no quarantine for non-food)</li>
  *   <li>No expiry date requirement</li>
+ *   <li>Computes effective availability from {@link InventoryItem} rows linked
+ *   to the lot (no placeholder)</li>
  * </ul>
  *
  * @author WMS Architecture Team
@@ -33,9 +38,12 @@ import java.util.stream.Collectors;
 public class FifoAllocationStrategy implements AllocationStrategy {
 
     private final LotRepository lotRepository;
+    private final InventoryRepositoryPort inventoryRepository;
 
-    public FifoAllocationStrategy(LotRepository lotRepository) {
+    public FifoAllocationStrategy(LotRepository lotRepository,
+                                  InventoryRepositoryPort inventoryRepository) {
         this.lotRepository = lotRepository;
+        this.inventoryRepository = inventoryRepository;
     }
 
     @Override
@@ -45,7 +53,7 @@ public class FifoAllocationStrategy implements AllocationStrategy {
         List<Lot> activeLots = lotRepository.findActiveLotsForAllocation(productSku).stream()
                 .filter(lot -> lot.getStatus() == LotStatus.ACTIVE || lot.getStatus() == LotStatus.QUARANTINE) // Allow quarantine for metalworking
                 .filter(lot -> !lot.isExpired())
-                .sorted(Comparator.comparing(Lot::getProductionDate))
+                .sorted(Comparator.comparing(Lot::getReceivedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .collect(Collectors.toList());
 
         var allocations = new java.util.ArrayList<LotAllocation>();
@@ -76,7 +84,11 @@ public class FifoAllocationStrategy implements AllocationStrategy {
     }
 
     private BigDecimal getAvailableQuantity(Lot lot) {
-        // TODO: Integrate with InventoryItem
-        return new BigDecimal("100");
+        // Effective availability: sum of AVAILABLE inventory items linked to this lot.
+        return inventoryRepository.findByProduct(lot.getProductSku()).stream()
+                .filter(item -> lot.getLotNumber().equals(item.getLotId()))
+                .filter(item -> item.getStatus() == InventoryStatus.AVAILABLE)
+                .map(InventoryItem::getQuantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

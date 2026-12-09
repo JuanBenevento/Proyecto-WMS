@@ -9,4 +9,6 @@ export interface InventoryItemModel {
   status: InventoryStatus;
   batchNumber: string;
   expiryDate: string;
+  huId?: string;
+  lotId?: string;
 }

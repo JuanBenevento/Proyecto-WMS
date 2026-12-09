@@ -56,6 +56,11 @@ public class LocationPersistenceAdapter implements LocationRepositoryPort {
     }
 
     @Override
+    public boolean existsByWarehouseIdAndPhysicalAddress(java.util.UUID warehouseId, String physicalAddress) {
+        return locationRepository.existsByWarehouseIdAndPhysicalAddress(warehouseId, physicalAddress);
+    }
+
+    @Override
     public List<Location> findAvailableLocations(ZoneType zone, BigDecimal weightNeeded, BigDecimal volumeNeeded) {
         return locationRepository.findCandidates(zone, weightNeeded, volumeNeeded)
                 .stream()

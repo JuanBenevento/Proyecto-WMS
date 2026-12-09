@@ -5,14 +5,19 @@ import com.juanbenevento.wms.warehouse.application.port.in.command.CreateLocatio
 import com.juanbenevento.wms.warehouse.application.port.in.dto.LocationResponse;
 import com.juanbenevento.wms.warehouse.application.port.in.usecases.ManageLocationUseCase;
 import com.juanbenevento.wms.warehouse.application.port.out.LocationRepositoryPort;
+import com.juanbenevento.wms.warehouse.application.port.out.WarehouseRepositoryPort;
 import com.juanbenevento.wms.shared.domain.exception.DomainException;
+import com.juanbenevento.wms.shared.infrastructure.tenant.TenantContext;
 import com.juanbenevento.wms.warehouse.domain.exception.LocationNotFoundException;
+import com.juanbenevento.wms.warehouse.domain.exception.WarehouseNotFoundException;
 import com.juanbenevento.wms.warehouse.domain.model.Location;
+import com.juanbenevento.wms.warehouse.domain.model.Warehouse;
 import com.juanbenevento.wms.warehouse.domain.model.ZoneType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -20,6 +25,7 @@ import java.util.List;
 public class LocationService implements ManageLocationUseCase {
 
     private final LocationRepositoryPort locationRepository;
+    private final WarehouseRepositoryPort warehouseRepository;
     private final LocationDtoMapper mapper;
 
     @Override
@@ -60,6 +66,12 @@ public class LocationService implements ManageLocationUseCase {
             );
         }
 
+        // warehouse-hu-location (Fase 1): asociar al warehouse y generar la
+        // dirección física determinista, única por warehouse.
+        if (command.warehouseId() != null) {
+            newLocation = assignToWarehouse(newLocation, command);
+        }
+
         Location saved = locationRepository.save(newLocation);
         return mapper.toLocationResponse(saved);
     }
@@ -82,15 +94,21 @@ public class LocationService implements ManageLocationUseCase {
             throw new DomainException("No es posible reducir el volumen máximo por debajo del volumen actual ocupado.");
         }
 
-        Location updated = new Location(
+        Location updated = Location.fromRepository(
                 code,
                 existingLocation.getAisle(),
                 existingLocation.getColumn(),
                 existingLocation.getLevel(),
                 command.zoneType(),
+                existingLocation.getLocationType(),
+                existingLocation.getWarehouseId(),
+                existingLocation.getPhysicalAddress(),
                 command.maxWeight(), // BigDecimal
                 command.maxVolume(), // BigDecimal
                 existingLocation.getItems(),
+                // D4 (S13): preservar la ocupación persistida al recalcular máximos
+                existingLocation.getCurrentWeight(),
+                existingLocation.getCurrentVolume(),
                 existingLocation.getVersion()
         );
 
@@ -117,6 +135,50 @@ public class LocationService implements ManageLocationUseCase {
                 .orElseThrow(() -> new LocationNotFoundException(code));
 
         return mapper.toLocationResponse(location);
+    }
+
+    /**
+     * Asigna la ubicación a un warehouse del tenant actual y genera su
+     * dirección física determinista ({warehouse}-{aisle}-{column}-{level}),
+     * única por warehouse (S2, feature warehouse-hu-location).
+     */
+    private Location assignToWarehouse(Location location, CreateLocationCommand command) {
+        Warehouse warehouse = warehouseRepository.findById(command.warehouseId(), currentTenantOrThrow())
+                .orElseThrow(() -> new WarehouseNotFoundException(command.warehouseId()));
+
+        String address = Location.formatPhysicalAddress(
+                warehouse.getCode(), location.getAisle(), location.getColumn(), location.getLevel());
+
+        if (address != null && locationRepository.existsByWarehouseIdAndPhysicalAddress(warehouse.getId(), address)) {
+            throw new DomainException(String.format(
+                    "Ya existe una ubicación con la dirección física %s en el warehouse %s.",
+                    address, warehouse.getCode()));
+        }
+
+        return Location.fromRepository(
+                location.getLocationCode(),
+                location.getAisle(),
+                location.getColumn(),
+                location.getLevel(),
+                location.getZoneType(),
+                location.getLocationType(),
+                warehouse.getId(),
+                address,
+                location.getMaxWeight(),
+                location.getMaxVolume(),
+                new ArrayList<>(),
+                location.getCurrentWeight(),
+                location.getCurrentVolume(),
+                null
+        );
+    }
+
+    private String currentTenantOrThrow() {
+        String tenantId = TenantContext.getTenantId();
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new IllegalStateException("Operación no permitida: Falta contexto de Tenant.");
+        }
+        return tenantId;
     }
 
     private boolean isOperationalZone(ZoneType type) {

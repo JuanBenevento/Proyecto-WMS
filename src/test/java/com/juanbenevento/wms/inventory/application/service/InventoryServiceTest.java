@@ -4,10 +4,14 @@ import com.juanbenevento.wms.inventory.application.mapper.InventoryMapper;
 import com.juanbenevento.wms.inventory.application.port.in.command.InventoryAdjustmentCommand;
 import com.juanbenevento.wms.inventory.application.port.in.command.PutAwayInventoryCommand;
 import com.juanbenevento.wms.inventory.application.port.in.command.ReceiveInventoryCommand;
+import com.juanbenevento.wms.inventory.application.port.in.command.ReceiveMaterialCommand;
 import com.juanbenevento.wms.inventory.application.port.in.dto.InventoryItemResponse;
+import com.juanbenevento.wms.inventory.application.port.in.dto.ReceiveMaterialResponse;
+import com.juanbenevento.wms.inventory.application.port.in.usecases.ReceiveMaterialUseCase;
 import com.juanbenevento.wms.inventory.application.port.out.InventoryRepositoryPort;
 import com.juanbenevento.wms.inventory.domain.model.InventoryItem;
 import com.juanbenevento.wms.inventory.domain.model.InventoryStatus;
+import com.juanbenevento.wms.inventory.domain.model.MaterialProfile;
 import com.juanbenevento.wms.warehouse.application.port.out.LocationRepositoryPort;
 import com.juanbenevento.wms.catalog.application.port.out.ProductRepositoryPort;
 import com.juanbenevento.wms.catalog.domain.model.Product;
@@ -22,11 +26,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -41,6 +48,7 @@ class InventoryServiceTest {
     @Mock private LocationRepositoryPort locationRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private InventoryMapper mapper;
+    @Mock private ReceiveMaterialUseCase receiveMaterialUseCase;
 
     @InjectMocks private InternalOperationsService internalOperationsService;
     @InjectMocks private InboundService inboundService;
@@ -61,14 +69,25 @@ class InventoryServiceTest {
         );
 
         when(productRepository.findBySku(sku)).thenReturn(Optional.of(mockProduct));
-        when(locationRepository.findByCode(locationCode)).thenReturn(Optional.of(mockLocation));
-        when(mapper.toItemResponse(any())).thenReturn(new InventoryItemResponse("LPN-1", sku, "TV", new BigDecimal("10.0"), "AVAILABLE", "B1", null, locationCode));
+        when(receiveMaterialUseCase.receiveMaterial(any(ReceiveMaterialCommand.class)))
+                .thenReturn(new ReceiveMaterialResponse(
+                        "LOT-1", "LPN-1", UUID.randomUUID(), sku,
+                        new BigDecimal("10.0"), MaterialProfile.UnitOfMeasure.UNIDADES,
+                        locationCode, LocalDateTime.now(), "SYSTEM"));
 
         InventoryItemResponse result = inboundService.receiveInventory(command);
 
         assertNotNull(result);
+        assertEquals(sku, result.sku());
+        assertEquals(new BigDecimal("10.0"), result.quantity());
+        assertEquals("IN_QUALITY_CHECK", result.status());
+        assertEquals(locationCode, result.locationCode());
+
+        ArgumentCaptor<ReceiveMaterialCommand> captor = ArgumentCaptor.forClass(ReceiveMaterialCommand.class);
+        verify(receiveMaterialUseCase).receiveMaterial(captor.capture());
+        assertEquals(locationCode, captor.getValue().locationCode());
+
         verify(eventPublisher).publishEvent(any(StockReceivedEvent.class));
-        verify(inventoryRepository).save(any(InventoryItem.class));
     }
 
     @Test

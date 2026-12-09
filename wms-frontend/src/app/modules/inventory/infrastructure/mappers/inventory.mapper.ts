@@ -18,7 +18,9 @@ export class InventoryMapper {
       status: dto.status as InventoryStatus, 
       batchNumber: dto.batchNumber,
       expiryDate: dto.expiryDate,
-      locationCode: dto.locationCode
+      locationCode: dto.locationCode,
+      huId: dto.huId,
+      lotId: dto.lotId
     };
   }
 
@@ -27,6 +29,7 @@ export class InventoryMapper {
     return {
       productSku: command.productSku,
       quantity: command.quantity,
+      unit: command.unit,
       locationCode: command.locationCode,
       batchNumber: command.batchNumber,
       expiryDate: command.expiryDate

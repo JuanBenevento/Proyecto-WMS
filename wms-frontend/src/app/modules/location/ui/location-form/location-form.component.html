@@ -29,6 +29,12 @@
                 <option *ngFor="let type of operationalTypes" [value]="type.value">{{ type.label }}</option>
             </optgroup>
         </select>
+
+        <label class="block text-sm font-medium text-gray-700 mb-2 mt-4">Tipo de Ubicación (Geometría)</label>
+        <select formControlName="locationType" 
+                class="block w-full rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500 py-3 px-4 text-base bg-white transition-colors">
+            <option *ngFor="let type of locationTypes" [value]="type.value">{{ type.label }}</option>
+        </select>
         
         <div *ngIf="isOperationalZone && !isEditMode" class="mt-3 text-sm text-blue-600 bg-blue-50 p-3 rounded-lg flex items-start gap-2 animate-fadeIn border border-blue-100">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">

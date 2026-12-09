@@ -7,4 +7,6 @@ export interface InventoryItemResponseDto {
   batchNumber: string;
   expiryDate: string; 
   locationCode: string;
+  huId?: string;
+  lotId?: string;
 }

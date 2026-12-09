@@ -32,6 +32,9 @@ class LocationServiceTest {
     private LocationRepositoryPort locationRepository;
 
     @Mock
+    private com.juanbenevento.wms.warehouse.application.port.out.WarehouseRepositoryPort warehouseRepository;
+
+    @Mock
     private LocationDtoMapper mapper;
 
     @InjectMocks

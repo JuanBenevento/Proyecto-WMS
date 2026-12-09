@@ -107,6 +107,8 @@ Este camino **no está verificado hoy** de punta a punta; el camino verificado e
 | Inventario (stock) | ✅ | `InventoryPersistenceAdapter` JPA real |
 | Órdenes (flujo de estados) | 🟡 | Flujos probados; evento de orden cancelada con 1 test `@Disabled` |
 | Lotes y movimientos | ✅ | JPA real desde 2026-10-23 (feature B1): tablas `inventory_lots`/`inventory_movements` vía Flyway `V3` |
+| Ubicaciones (tipo + dirección) | ✅ | `LocationType` (`SELECTIVE`/`PENETRABLE`/`FLOOR`) + dirección física `{warehouse}-{aisle}-{column}-{level}` (feature `warehouse-hu-location`) |
+| HU / recepción unificada | ✅ | Agregado `HandlingUnit` con LPN; recepción transaccional canónica vía `ReceiveMaterialUseCase` |
 | Picking | 🟡 | Lógica completa; sesiones en memoria |
 | Cold chain | 🔴 | Scaffold en memoria; sin UI |
 | Multi-tenant (aislamiento por schema) | ✅ | Fail-closed, health indicator honesto (feature A, 2026-10-21) |
@@ -160,6 +162,8 @@ Bases de rutas verificadas contra los controllers (el detalle de cada endpoint e
 | Dashboard | `/api/v1/dashboard` |
 | Audit | `/api/v1/audit` |
 | Locations | `/api/v1/locations` |
+| Warehouses | `/api/v1/warehouses` |
+| Handling units | `/api/v1/handling-units` |
 | Warehouse layout | `/api/v1/warehouse/layout` |
 
 Con el stack levantado: **http://localhost:8080/swagger-ui.html**

@@ -7,6 +7,7 @@ import lombok.Getter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Getter
 public class InventoryItem {
@@ -21,10 +22,30 @@ public class InventoryItem {
     private String locationCode;
     private Long version;
 
+    /**
+     * warehouse-hu-location (Fase 2, S3): identidad técnica UUID y FKs de la
+     * cadena canónica Material → Lot → HU → Location. La columna lpn se
+     * conserva durante la ventana de compatibilidad (seguimos usándola como
+     * PK técnica); el swap definitivo de PK queda diferido al endurecimiento
+     * (V6/Phase 4).
+     */
+    private UUID id;
+    private UUID huId;
+    private String lotId;
+
     public InventoryItem(Lpn lpn, String productSku, Product product, 
                          BigDecimal quantity, BatchNumber batchNumber,
                          LocalDate expiryDate, InventoryStatus status, 
                          String locationCode, Long version) {
+        this(lpn, productSku, product, quantity, batchNumber, expiryDate,
+                status, locationCode, version, null, null, null);
+    }
+
+    public InventoryItem(Lpn lpn, String productSku, Product product,
+                         BigDecimal quantity, BatchNumber batchNumber,
+                         LocalDate expiryDate, InventoryStatus status,
+                         String locationCode, Long version,
+                         UUID id, UUID huId, String lotId) {
         this.lpn = lpn;
         this.productSku = productSku;
         this.product = product;
@@ -34,6 +55,9 @@ public class InventoryItem {
         this.status = status;
         this.locationCode = locationCode;
         this.version = version;
+        this.id = id;
+        this.huId = huId;
+        this.lotId = lotId;
     }
 
     // --- FACTORY METHODS ---
@@ -44,6 +68,17 @@ public class InventoryItem {
     public static InventoryItem createReceived(Lpn lpn, String productSku, Product product,
                                                 BigDecimal quantity, BatchNumber batchNumber,
                                                 LocalDate expiryDate, String locationCode) {
+        return createReceived(lpn, productSku, product, quantity, batchNumber,
+                expiryDate, locationCode, null, null);
+    }
+
+    /**
+     * S3 — Recepción con enlace explícito a la HU y al lote (cadena canónica).
+     */
+    public static InventoryItem createReceived(Lpn lpn, String productSku, Product product,
+                                                BigDecimal quantity, BatchNumber batchNumber,
+                                                LocalDate expiryDate, String locationCode,
+                                                UUID huId, String lotId) {
         return new InventoryItem(
                 lpn,
                 productSku,
@@ -53,7 +88,10 @@ public class InventoryItem {
                 expiryDate,
                 InventoryStatus.IN_QUALITY_CHECK,
                 locationCode,
-                null
+                null,
+                null,
+                huId,
+                lotId
         );
     }
 
@@ -63,8 +101,20 @@ public class InventoryItem {
     public static InventoryItem fromRepository(Lpn lpn, String productSku, BigDecimal quantity,
                                                BatchNumber batchNumber, LocalDate expiryDate,
                                                InventoryStatus status, String locationCode, Long version) {
+        return fromRepository(lpn, productSku, quantity, batchNumber, expiryDate,
+                status, locationCode, version, null, null, null);
+    }
+
+    /**
+     * S3 — Reconstrucción con identidad técnica y FKs (id, hu_id, lot_id).
+     */
+    public static InventoryItem fromRepository(Lpn lpn, String productSku, BigDecimal quantity,
+                                               BatchNumber batchNumber, LocalDate expiryDate,
+                                               InventoryStatus status, String locationCode, Long version,
+                                               UUID id, UUID huId, String lotId) {
         return new InventoryItem(lpn, productSku, null, quantity, batchNumber, 
-                                 expiryDate, status, locationCode, version);
+                                 expiryDate, status, locationCode, version,
+                                 id, huId, lotId);
     }
 
     // --- LÓGICA DE NEGOCIO ---
