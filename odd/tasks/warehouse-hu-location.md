@@ -36,8 +36,8 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
 | T2 | — | `design.md` y `tasks.md` del change | 7c33c82 |
 | T3 | S1,S2,S8 | Fase 1: V4+, Warehouse, LocationType, direcciones, backfill | 2e86f54 |
 | T4 | S1,S3,S4,S13 | Fase 2: HU, identidad/FKs, capacidad persistente | 34de482 |
-| T5 | S5,S9,S12 | Fase 3: recepción canónica + fachada común compatible | pendiente |
-| T6 | S6,S7,S10,S13,S14 | Fase 4: FIFO/FEFO real, unidades, frontend, pruebas | en marcha |
+| T5 | S5,S9,S12 | Fase 3: recepción canónica + fachada común compatible | 43af917, f6e9ca8 |
+| T6 | S6,S7,S10,S13,S14 | Fase 4: FIFO/FEFO real, unidades, frontend, pruebas | en marcha (4.1: 74b2d95; 4.2: 2a0c65d, 2a1f700; 4.3 espera Docker; 4.4 hecha — commit pendiente de este lote; 4.5 espera Docker) |
 
 ## Log
 
@@ -147,3 +147,5 @@ aprobada por el usuario el 2026-12-04 (persistida en Engram como
   ignora y toda persistencia real fallaba ("Wrap/Unwrap strategy not known for Lpn"); ningún test previo ejercitaba
   ese insert (IdempotencyIntegrationTest está @Disabled). Fix: lpn/batch_number como String en la entity con
   conversión en InventoryMapper (mismo criterio que LotEntity).
+
+- **L11** (2026-12-09): 4.4 Docs actualizadas — `ARCHITECTURE.md` (Flyway V1..V6, diagrama de dominio con Warehouse/HandlingUnit, §8 deprecaciones y compatibilidad), `CURRENT_STATE.md` (módulo `warehouse` COMPLETE, tests de unidad 2026-12-09), `README.md` (funcionalidades ubicación/HU/recepción unificada; API `/api/v1/warehouses` y `/api/v1/handling-units`). Tests de unidad del módulo verdes 2026-12-09 sin Docker. 4.3 (integración Testcontainers) y 4.5 (suite completa + reconciliación openspec) esperan a que Docker Desktop esté arriba. Abierto: stash@{0} (nuestro, obsoleto de 2e86f54; propongo descartar), stash@{1} (de `dev`, ajeno — no tocar sin OK), carpeta `Microsoft/` sin rastrear (origen desconocido), `odd/tasks/real-persistence.md` modificado (jeno, fuera de commits).
