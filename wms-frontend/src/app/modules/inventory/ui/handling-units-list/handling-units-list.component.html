@@ -1,0 +1,79 @@
+<div class="min-h-screen bg-gray-50/50 p-6">
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Unidades de Manejo (HU)</h1>
+      <p class="text-sm text-gray-500 mt-1">Listado de LPN, ubicación actual y contenido por lote.</p>
+    </div>
+    <button routerLink="move" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-5 py-2.5 rounded-lg shadow-sm transition-all active:scale-95">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L-4 8m4 4v12m-4-4h16" />
+      </svg>
+      Mover HU
+    </button>
+  </div>
+
+  <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+    <div class="px-6 py-4 flex flex-col sm:flex-row justify-between items-center sm:items-start gap-4 border-b border-gray-100">
+      <div class="flex items-center gap-2">
+        <label class="text-sm font-medium text-gray-700">Depósito:</label>
+        <input type="text" [(ngModel)]="warehouseFilter" placeholder="ID del depósito (opcional)"
+          class="block w-full sm:w-48 rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500 py-2 px-3 text-sm" />
+      </div>
+      <button (click)="loadData()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-lg transition-colors">
+        Refrescar
+      </button>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-gray-50/80 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500 font-bold">
+            <th class="px-6 py-4">LPN</th>
+            <th class="px-6 py-4">Estado</th>
+            <th class="px-6 py-4">Ubicación actual</th>
+            <th class="px-6 py-4">Contenido</th>
+            <th class="px-6 py-4 text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          <tr *ngFor="let hu of filteredUnits" class="hover:bg-indigo-50/30 transition-colors">
+            <td class="px-6 py-4">
+              <div class="font-mono font-bold text-gray-900 text-sm">{{ hu.lpn }}</div>
+              <div class="text-xs text-gray-500 mt-0.5">HU: {{ hu.huId }}</div>
+            </td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border"
+                    [ngClass]="statusBadgeClass(hu.status)">
+                {{ hu.status }}
+              </span>
+            </td>
+            <td class="px-6 py-4">
+              <span class="font-mono text-sm">{{ hu.currentLocationCode || '—' }}</span>
+              <div *ngIf="hu.currentLocationCode == null" class="text-xs text-gray-400 mt-0.5">En recepción / envío</div>
+            </td>
+            <td class="px-6 py-4">
+              <div *ngFor="let line of hu.content" class="text-sm text-gray-700 mb-1">
+                <span class="font-medium">{{ line.productSku }}</span> / <span class="font-mono">{{ line.lotId }}</span>
+                — {{ line.quantity }}
+              </div>
+              <div *ngIf="hu.content.length === 0" class="text-xs text-gray-400 italic">Vacía</div>
+            </td>
+            <td class="px-6 py-4 text-right">
+              <button [routerLink]="['/inventory/handling-units/move', hu.lpn]"
+                      class="text-indigo-600 hover:text-indigo-800 text-sm font-medium underline underline-offset-4">
+                Mover
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="filteredUnits.length === 0">
+            <td colspan="5" class="px-6 py-12 text-center">
+              <div class="flex flex-col items-center justify-center text-gray-400">
+                <p class="text-base font-medium text-gray-600">No hay unidades de manejo</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

@@ -35,6 +35,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String jwt;
         final String userEmail;
 
+        boolean tenantSet = false;
         try {
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {
                 filterChain.doFilter(request, response);
@@ -52,6 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     String tenantId = jwtService.extractTenantId(jwt);
                     if (tenantId != null) {
                         TenantContext.setTenantId(tenantId);
+                        tenantSet = true;
                     }
 
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
@@ -67,7 +69,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
 
         } finally {
-            TenantContext.clear();
+            if (tenantSet) {
+                TenantContext.clear();
+            }
         }
     }
 }

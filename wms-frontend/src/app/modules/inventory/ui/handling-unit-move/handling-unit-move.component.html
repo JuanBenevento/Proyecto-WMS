@@ -1,0 +1,55 @@
+<div class="min-h-screen bg-gray-50/50 p-6 flex justify-center">
+  <div class="w-full max-w-lg">
+    <div class="mb-6">
+      <nav class="text-sm font-medium text-gray-500 mb-2">
+        <a routerLink="/inventory/handling-units" class="hover:text-indigo-600 transition-colors">Unidades de Manejo</a> / 
+        <span class="text-gray-900">Mover HU</span>
+      </nav>
+      <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Mover Unidad de Manejo</h1>
+      <p class="text-sm text-gray-500 mt-1">
+        <span *ngIf="hu">LPN: <strong>{{ hu.lpn }}</strong></span>
+        <span *ngIf="!hu">Cargando...</span>
+        <span *ngIf="hu" class="text-gray-400 text-xs ml-2">— Ubicación actual: {{ hu.currentLocationCode }}</span>
+      </p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="bg-white border border-gray-200 rounded-xl shadow-sm p-6 sm:p-8 space-y-6">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Ubicación destino</label>
+        <input type="text" formControlName="targetLocationCode"
+          class="block w-full rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500 py-2.5 px-3 font-mono text-sm uppercase"
+          placeholder="Ej: B-02-01-01"
+          [class.border-red-500]="form.get('targetLocationCode')?.invalid && form.get('targetLocationCode')?.touched">
+        <div *ngIf="form.get('targetLocationCode')?.touched && form.get('targetLocationCode')?.invalid" class="mt-1 text-xs text-red-500">
+          La ubicación destino es obligatoria.
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Motivo (opcional)</label>
+        <input type="text" formControlName="reason"
+          class="block w-full rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500 py-2.5 px-3 text-sm"
+          placeholder="Reorganización, picking, etc.">
+      </div>
+
+      <div *ngIf="hu" class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm">
+        <p class="font-bold text-amber-800 mb-2">Contenido de la HU</p>
+        <ul class="list-disc list-inside text-amber-700 space-y-1">
+          <li *ngFor="let line of hu.content">{{ line.productSku }} / {{ line.lotId }} — {{ line.quantity }}</li>
+          <li *ngIf="hu.content.length === 0" class="italic">Vacía</li>
+        </ul>
+      </div>
+
+      <div class="flex justify-end gap-3 pt-4">
+        <button type="button" routerLink="/inventory/handling-units"
+          class="px-5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+          Cancelar
+        </button>
+        <button type="submit" [disabled]="form.invalid || isLoading"
+          class="px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition-all active:scale-95">
+          {{ isLoading ? 'Moviendo...' : 'Confirmar Movimiento' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

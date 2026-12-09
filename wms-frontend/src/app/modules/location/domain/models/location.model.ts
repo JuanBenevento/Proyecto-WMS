@@ -1,3 +1,5 @@
+import { LocationType } from './location-type.model';
+
 export enum ZoneType {
   DRY_STORAGE = 'DRY_STORAGE',
   COLD_STORAGE = 'COLD_STORAGE',
@@ -16,6 +18,8 @@ export interface LocationModel {
   column?: string;
   level?: string;
   zoneType: ZoneType;
+  locationType?: LocationType;
+  physicalAddress?: string;
   maxWeight: number;
   currentWeight: number;
   availableWeight: number;

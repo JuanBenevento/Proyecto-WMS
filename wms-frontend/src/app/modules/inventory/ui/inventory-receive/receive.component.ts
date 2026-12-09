@@ -21,6 +21,7 @@ export class InventoryReceiveComponent {
   form: FormGroup = this.fb.group({
     productSku: ['', Validators.required],
     quantity: [1, [Validators.required, Validators.min(1)]],
+    unit: ['UNIDADES' as const], // Unidad de medida de la cantidad ingresada
     batchNumber: ['', Validators.required], // El usuario debe escribir o escanear
     expiryDate: [new Date().toISOString().split('T')[0], Validators.required], // Hoy por defecto
     locationCode: ['DOCK', Validators.required] // Por defecto entra al Muelle

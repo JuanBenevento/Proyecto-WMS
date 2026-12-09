@@ -1,5 +1,6 @@
 import { LocationDto } from '../dtos/location.dto';
 import { LocationModel, ZoneType } from '../../domain/models/location.model';
+import { LocationType } from '../../domain/models/location-type.model';
 
 export class LocationMapper {
   static toDomain(dto: LocationDto): LocationModel {
@@ -9,6 +10,8 @@ export class LocationMapper {
       column: dto.column || dto.locationCode.split('-')[1] || '00',
       level: dto.level || dto.locationCode.split('-')[2] || '00',
       zoneType: dto.zoneType as ZoneType,
+      locationType: (dto.locationType as LocationType) || undefined,
+      physicalAddress: dto.physicalAddress || undefined,
       maxWeight: dto.maxWeight,
       currentWeight: dto.currentWeight,
       availableWeight: dto.availableWeight,

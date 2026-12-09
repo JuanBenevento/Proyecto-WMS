@@ -1,93 +1,61 @@
-package com.juanbenevento.wms.inventory.application;
+package com.juanbenevento.wms.inventory.application.service;
 
-import com.juanbenevento.wms.inventory.application.port.out.LotRepository;
-import com.juanbenevento.wms.inventory.application.port.out.MovementRepository;
-import com.juanbenevento.wms.inventory.domain.model.InventoryMovement;
-import com.juanbenevento.wms.inventory.domain.model.Lot;
-import com.juanbenevento.wms.inventory.domain.model.TemperatureRange;
+import com.juanbenevento.wms.inventory.application.port.in.command.ReceiveMaterialCommand;
+import com.juanbenevento.wms.inventory.application.port.in.dto.ReceiveMaterialResponse;
+import com.juanbenevento.wms.inventory.application.port.in.usecases.ReceiveMaterialUseCase;
+import com.juanbenevento.wms.inventory.application.RegisterReceiptCommand;
+import com.juanbenevento.wms.inventory.application.ReceiptResponse;
+import com.juanbenevento.wms.inventory.domain.model.MaterialProfile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
+
 
 /**
- * Application service for registering inventory receipts.
- *
- * @author WMS Architecture Team
- * @since 1.0
+ * Fachada de {@link ReceiveMaterialUseCase} para el endpoint
+ * {@code POST /api/v1/inventory/receipts}. Conserva el contrato de
+ * {@link RegisterReceiptCommand}/{@link ReceiptResponse} pero produce el mismo
+ * modelo canonical que {@code /receive} (S5, S8, S12).
  */
 @Slf4j
 @Service
 public class RegisterReceiptService {
 
-    private final LotRepository lotRepository;
-    private final MovementRepository movementRepository;
+    private final ReceiveMaterialUseCase receiveMaterialUseCase;
 
-    public RegisterReceiptService(LotRepository lotRepository, MovementRepository movementRepository) {
-        this.lotRepository = lotRepository;
-        this.movementRepository = movementRepository;
+    public RegisterReceiptService(ReceiveMaterialUseCase receiveMaterialUseCase) {
+        this.receiveMaterialUseCase = receiveMaterialUseCase;
     }
 
     /**
-     * Registers a receipt of goods, creating a Lot and initial movement.
+     * Registra una recepcion de mercaderia, creando lote y movimiento de
+     * recepcion de forma atomica junto con stock y HU.
      *
-     * @param command receipt command
-     * @return receipt response
+     * @param command comando de recibo
+     * @response de recibo
      */
     @Transactional
     public ReceiptResponse execute(RegisterReceiptCommand command) {
         log.info("Registering receipt for SKU={}, qty={}, location={}",
                 command.productSku(), command.quantity(), command.locationCode());
 
-        // 1. Create or find Lot
-        Lot lot = createLot(command);
+        ReceiveMaterialCommand material = new ReceiveMaterialCommand(
+                command.productSku(), command.quantity(),
+                MaterialProfile.UnitOfMeasure.UNIDADES,
+                command.locationCode(), command.batchNumber(),
+                command.expiryDate(), command.productionDate(), command.origin(),
+                command.minTemperature(), command.maxTemperature(),
+                command.netWeight(), command.grossWeight(),
+                command.metadata(), command.lotNumber(), command.performedBy());
 
-        // 2. Save Lot
-        Lot savedLot = lotRepository.save(lot);
+        ReceiveMaterialResponse response = receiveMaterialUseCase.receiveMaterial(material);
 
-        // 3. Create movement record
-        InventoryMovement movement = InventoryMovement.receive(
-                savedLot.getLotNumber(),
-                command.quantity(),
-                command.locationCode(),
-                command.performedBy()
-        ).withTemperature(command.temperatureAtReceipt())
-         .withCertificate(command.certificateUrl());
-
-        movementRepository.save(movement);
-
-        log.info("Receipt registered: lot={}, movementId={}",
-                savedLot.getLotNumber(), movement.getMovementId());
+        log.info("Receipt registered: lot={}, lpn={}, huId={}",
+                response.lotNumber(), response.lpn(), response.huId());
 
         return new ReceiptResponse(
-                savedLot.getLotNumber(),
-                command.productSku(),
-                command.quantity(),
-                command.locationCode(),
-                LocalDateTime.now(),
-                command.performedBy()
-        );
-    }
-
-    private Lot createLot(RegisterReceiptCommand command) {
-        TemperatureRange temperatureRange = null;
-        if (command.minTemperature() != null && command.maxTemperature() != null) {
-            temperatureRange = TemperatureRange.of(command.minTemperature(), command.maxTemperature());
-        }
-
-        return Lot.create(
-                command.lotNumber(),
-                command.productSku(),
-                command.batchNumber(),
-                command.productionDate(),
-                command.origin(),
-                command.expiryDate(),
-                temperatureRange,
-                command.netWeight(),
-                command.grossWeight(),
-                command.metadata() != null ? command.metadata() : java.util.Map.of()
-        );
+                response.lotNumber(), response.productSku(), response.baseQuantity(),
+                response.locationCode(), response.receivedAt(), response.receivedBy());
     }
 }

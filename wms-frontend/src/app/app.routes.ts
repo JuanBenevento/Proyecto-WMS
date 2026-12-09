@@ -9,14 +9,11 @@ import { SuggestLocationUseCase } from './modules/inventory/application/usecases
 import { AllocateStockUseCase } from './modules/inventory/application/usecases/outbound/allocate-stock.usecase';
 import { ShipStockUseCase } from './modules/inventory/application/usecases/outbound/ship-stock.usecase';
 import { GetInventoryUseCase } from './modules/inventory/application/usecases/query/get-inventory.usecase';
-import { GetLayoutUseCase } from './modules/warehouse/application/usecases/get-layout.usecase';
-import { SaveLayoutUseCase } from './modules/warehouse/application/usecases/save-layout.usecase';
-import { LayoutRepository } from './modules/warehouse/domain/repositories/layout.repository';
-import { LayoutHttpRepository } from './modules/warehouse/infrastructure/repositories/layout-http.repository';
-import { GetRackSummaryUseCase } from './modules/warehouse/application/usecases/get-rack-summary.usecase';
 import { OrderRepository } from './modules/orders/domain/ports/repository/order.repository';
 import { OrderRepositoryAdapter } from './modules/orders/infrastructure/adapters/order-repository.adapter';
 import { ManageOrderUseCase } from './modules/orders/application/usecases/manage-order.usecase';
+import { GetDashboardKpisUseCase } from './modules/dashboard/application/usecases/get-dashboard-kpis.usecase';
+import { DashboardRepositoryAdapter } from './modules/dashboard/infrastructure/adapters/dashboard.adapter';
 
 
 const INVENTORY_PROVIDERS = [
@@ -29,16 +26,14 @@ const INVENTORY_PROVIDERS = [
   GetInventoryUseCase
 ];
 
-const WAREHOUSE_PROVIDERS = [
-  { provide: LayoutRepository, useClass: LayoutHttpRepository},
-  GetLayoutUseCase,
-  SaveLayoutUseCase,
-  GetRackSummaryUseCase
-];
-
 const ORDERS_PROVIDERS = [
   { provide: OrderRepository, useClass: OrderRepositoryAdapter },
   ManageOrderUseCase
+];
+
+const DASHBOARD_PROVIDERS = [
+  GetDashboardKpisUseCase,
+  DashboardRepositoryAdapter
 ];
 
 export const routes: Routes = [
@@ -62,15 +57,11 @@ export const routes: Routes = [
     loadComponent: () => import('./core/layout/layouts/admin-layout.component').then(m => m.AdminLayoutComponent),
     canActivate: [authGuard, roleGuard],
     data: { role: 'ADMIN' }, 
-    providers: [...INVENTORY_PROVIDERS, ...WAREHOUSE_PROVIDERS, ...ORDERS_PROVIDERS],
+    providers: [...INVENTORY_PROVIDERS, ...ORDERS_PROVIDERS, ...DASHBOARD_PROVIDERS],
     children: [
       { 
         path: 'dashboard', 
-        loadComponent: () => import('./modules/warehouse/ui/pages/monitor-page/monitor-page.component').then(m => m.MonitorPageComponent) 
-      },
-      {
-        path: 'warehouse',
-        loadChildren: () => import('./modules/warehouse/warehouse.routes').then(m => m.WAREHOUSE_ROUTES)
+        loadComponent: () => import('./modules/dashboard/ui/dashboard-page/dashboard-page.component').then(m => m.DashboardPageComponent) 
       },
       { 
         path: 'products', 

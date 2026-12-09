@@ -4,6 +4,8 @@ export interface LocationDto {
   column?: string;  
   level?: string;
   zoneType: string;
+  locationType?: string;
+  physicalAddress?: string;
   maxWeight: number;
   currentWeight: number;
   availableWeight: number;

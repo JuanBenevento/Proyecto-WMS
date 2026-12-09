@@ -1,8 +1,11 @@
 package com.juanbenevento.wms.inventory.domain.strategy;
 
 import com.juanbenevento.wms.inventory.application.port.in.AllocationStrategy;
+import com.juanbenevento.wms.inventory.application.port.out.InventoryRepositoryPort;
 import com.juanbenevento.wms.inventory.application.port.out.LotRepository;
 import com.juanbenevento.wms.inventory.domain.model.AllocationContext;
+import com.juanbenevento.wms.inventory.domain.model.InventoryItem;
+import com.juanbenevento.wms.inventory.domain.model.InventoryStatus;
 import com.juanbenevento.wms.inventory.domain.model.Lot;
 import com.juanbenevento.wms.inventory.domain.model.LotAllocation;
 import com.juanbenevento.wms.inventory.domain.model.LotStatus;
@@ -33,9 +36,12 @@ import java.util.stream.Collectors;
 public class FefoAllocationStrategy implements AllocationStrategy {
 
     private final LotRepository lotRepository;
+    private final InventoryRepositoryPort inventoryRepository;
 
-    public FefoAllocationStrategy(LotRepository lotRepository) {
+    public FefoAllocationStrategy(LotRepository lotRepository,
+                                  InventoryRepositoryPort inventoryRepository) {
         this.lotRepository = lotRepository;
+        this.inventoryRepository = inventoryRepository;
     }
 
     @Override
@@ -102,8 +108,11 @@ public class FefoAllocationStrategy implements AllocationStrategy {
     }
 
     private BigDecimal getAvailableQuantity(Lot lot) {
-        // TODO: Integrate with InventoryItem to get actual quantity
-        // For now, return a placeholder
-        return new BigDecimal("100");
+        // Effective availability: sum of AVAILABLE inventory items linked to this lot.
+        return inventoryRepository.findByProduct(lot.getProductSku()).stream()
+                .filter(item -> lot.getLotNumber().equals(item.getLotId()))
+                .filter(item -> item.getStatus() == InventoryStatus.AVAILABLE)
+                .map(InventoryItem::getQuantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }
