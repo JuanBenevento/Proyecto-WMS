@@ -37,7 +37,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+
+import org.springframework.security.test.context.support.WithMockUser;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -53,6 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Testcontainers
 @RequiresDocker("Requiere Docker + PostgreSQL para pruebas de integracion de recepcion canonical")
+@WithMockUser(username = "op-a", authorities = {"OPERATOR", "ADMIN"})
 class ReceptionCanonicalIntegrationTest {
 
     private static final String TENANT_A = "tenant_a";
@@ -113,9 +115,10 @@ class ReceptionCanonicalIntegrationTest {
         insertProduct("SKU-CANON", 1.0, 0.01);
 
         // 1) Flujo /receive genera el lote
+        TenantContext.setTenantId(TENANT_A);
         mockMvc.perform(post("/api/v1/inventory/receive")
-                        .with(user("op-a").authorities(() -> "OPERATOR", () -> "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", "idem-same-canonical-1")
                         .content("""
                                 {"productSku":"SKU-CANON","quantity":10,"locationCode":"LOC-CANON",
                                  "batchNumber":"BATCH-CANON","expiryDate":"2030-12-31"}
@@ -157,13 +160,13 @@ class ReceptionCanonicalIntegrationTest {
         insertProduct("SKU-FULL", 1.0, 0.01);
 
         mockMvc.perform(post("/api/v1/inventory/receive")
-                        .with(user("op-a").authorities(() -> "OPERATOR", () -> "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", "idem-above-capacity-1")
                         .content("""
                                 {"productSku":"SKU-FULL","quantity":5,"locationCode":"LOC-FULL",
                                  "batchNumber":"BATCH-FULL","expiryDate":"2030-12-31"}
                                 """))
-                .andExpect(status().is5xxServerError());
+                .andExpect(status().is4xxClientError());
 
         // nada persistio: ni item, ni movimiento
         assertThat(countItems("SKU-FULL", locationCode)).isZero();
